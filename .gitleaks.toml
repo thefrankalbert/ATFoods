@@ -1,0 +1,32 @@
+# gitleaks config of this repo (replaces the global one for this project, same rules).
+# Default rules + "hardcoded password" rule, with two extra allowances specific to this app:
+# - Supabase public client keys: `sb_publishable_...` and the local-stack demo anon JWT (iss "supabase-demo",
+#   identical on every `supabase start`). Both are meant to ship inside the app.
+# - Swift package unit tests (Packages/*/*/Tests/): test values for the mock backend.
+# ASCII only.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "hardcoded-password-or-secret"
+description = "Mot de passe ou secret en dur (assignation litterale)"
+regex = '''(?i)(password|passwd|pwd|mot de passe|client_secret|merchant_key|webhook_secret|api[_-]?key|service_role|secret)['"]?\s*[:=]\s*['"][^'"\n]{6,}['"]'''
+keywords = ["password", "passwd", "pwd", "passe", "secret", "merchant", "webhook", "apikey", "api_key", "api-key", "service_role"]
+
+[allowlist]
+description = "Faux positifs : cles publiques Supabase, placeholders, tests, docs"
+regexTarget = "line"
+regexes = [
+  '''sb_publishable_[A-Za-z0-9_]+''',
+  # base64 of {"iss":"supabase-demo": the public anon key of every local Supabase stack
+  '''eyJpc3MiOiJzdXBhYmFzZS1kZW1v''',
+  '''current-password''',
+  '''new-password''',
+  '''(?i)(example|placeholder|change[-_ ]?me|replace[-_ ]?me|your[-_]|xxx+|dummy|sample|fixture|redacted|<value>|todo)''',
+]
+paths = [
+  '''(^|/)Packages/[^/]+/[^/]+/Tests/''',
+  '''(^|/)docs/''',
+  '''\.md$''',
+  '''(^|/)\.claude/''',
+]

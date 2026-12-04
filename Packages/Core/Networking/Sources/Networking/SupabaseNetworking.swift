@@ -18,6 +18,8 @@ public enum SupabaseNetworkingError: UserFacingError {
 public struct SupabaseNetworking: ATFNetworking {
 
     private let client: SupabaseClient
+    private let session: URLSession
+    private let accountDeletionURL: URL
     private static let bucket = "menu-items"
 
     /// Storage sometimes answers a one-off 5xx (seen: 520): try once more before showing an error.
@@ -34,16 +36,19 @@ public struct SupabaseNetworking: ATFNetworking {
         }
     }
 
-    public init(url: URL, anonKey: String) {
+    /// `accountDeletionURL`: the web service of the same environment (a local Supabase token means nothing to attabl.com).
+    public init(url: URL, anonKey: String, accountDeletionURL: URL) {
         // 20 s without data = failure: a dead network shows an error instead of a minute-long spinner.
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 20
+        session = URLSession(configuration: config)
+        self.accountDeletionURL = accountDeletionURL
         client = SupabaseClient(
             supabaseURL: url,
             supabaseKey: anonKey,
             options: SupabaseClientOptions(
                 auth: .init(emitLocalSessionAsInitialSession: true),
-                global: .init(session: URLSession(configuration: config))
+                global: .init(session: session)
             )
         )
     }
@@ -76,7 +81,13 @@ public struct SupabaseNetworking: ATFNetworking {
     public func restoreSession() async -> AppUser? {
         // Keychain session from a previous launch, refreshed by the SDK if the token expired.
         do {
-            return await resolveUser(try await client.auth.session.user)
+            let user = try await client.auth.session.user
+            // App closed while the second-factor code was asked: that half-open session has no rights. Sign in again.
+            if try await needsSecondFactor() {
+                try? await client.auth.signOut(scope: .local)
+                return nil
+            }
+            return await resolveUser(user)
         } catch where UserMessage.isOffline(error) {
             // Offline: keep the user signed in with the stored session; screens show retry states.
             return client.auth.currentSession.map { localUser($0.user) }
@@ -100,47 +111,122 @@ public struct SupabaseNetworking: ATFNetworking {
         try? await client.auth.signOut(scope: .local)
     }
 
-    public func deleteAccount() async throws -> AccountDeletionResult {
-        guard let userID = client.auth.currentUser?.id else { throw SupabaseNetworkingError.notAllowed }
-        // Remove this user's drafts through the API first so their photo files go too
-        // (the database function only deletes rows).
-        // Owners and platform accounts are refused by delete_my_account: never wipe their drafts for nothing.
-        struct RoleRow: Decodable, Sendable { let role: String }
-        let roles: [RoleRow] = try await client
-            .from("admin_users").select("role").eq("user_id", value: userID.uuidString).execute().value
-        let isPlatform: Bool = (try? await client.rpc("is_super_admin").execute().value) ?? false
-        let willBeRefused = isPlatform || roles.contains { $0.role == "owner" }
-        struct DraftRow: Decodable, Sendable { let id: UUID; let storage_path: String; let public_url: String? }
-        if !willBeRefused {
-            let rows: [DraftRow] = try await client
-                .from("dish_photo_drafts").select("id, storage_path, public_url")
-                .eq("created_by", value: userID.uuidString)
-                .execute().value
-            // Only id and storagePath matter for deletion: a draft without a URL still has a file to remove.
-            let drafts = rows.map { Draft(id: $0.id, photoURL: URL(string: $0.public_url ?? "") ?? URL(fileURLWithPath: "/"), storagePath: $0.storage_path) }
-            try? await deleteDrafts(drafts)
-        }
+    // MARK: - Second factor (TOTP)
 
-        let status: String = try await client.rpc("delete_my_account").execute().value
-        switch status {
-        case "deleted":
-            try? await client.auth.signOut()   // session already invalid server-side; clear the keychain
-            return .deleted
-        case let s where s.hasPrefix("sole_owner:"):
-            return .soleOwner(restaurant: String(s.dropFirst("sole_owner:".count)))
-        case "group_owner":
-            return .groupOwner
-        default:
-            return .needsSupport
+    public func needsSecondFactor() async throws -> Bool {
+        let level = try await client.auth.mfa.getAuthenticatorAssuranceLevel()
+        return level.nextLevel == "aal2" && level.currentLevel != "aal2"
+    }
+
+    public func verifySecondFactor(code: String) async throws -> AppUser {
+        guard let factor = try await client.auth.mfa.listFactors().totp.first else { throw SecondFactorError.unsupported }
+        try await client.auth.mfa.challengeAndVerify(
+            params: MFAChallengeAndVerifyParams(factorId: factor.id, code: code.filter(\.isNumber)))
+        return await resolveUser(try await client.auth.session.user)
+    }
+
+    // MARK: - Re-authentication
+
+    public func reauthenticationMethod() async -> ReauthenticationMethod {
+        // Google first: an account invited by e-mail that only ever used Google has an email identity but no password.
+        let providers = Set((client.auth.currentUser?.identities ?? []).map(\.provider))
+        if providers.contains("google") { return .google }
+        if providers.contains("apple") { return .apple }
+        return .password
+    }
+
+    public func reauthenticate(_ proof: ReauthenticationProof) async throws -> Bool {
+        guard let current = client.auth.currentUser else { throw SupabaseNetworkingError.notAllowed }
+        let user: User
+        switch proof {
+        case .password(let password):
+            // The account's own email: this can only sign the same account in again.
+            user = try await client.auth.signIn(email: current.email ?? "", password: password).user
+        case .google:
+            do {
+                // Same Google account preselected, account chooser forced, no shared Safari cookie: a real choice,
+                // not a silent one-tap reuse of whatever account Safari holds.
+                user = try await client.auth.signInWithOAuth(
+                    provider: .google, redirectTo: Self.authCallback,
+                    queryParams: [("login_hint", current.email), ("prompt", "select_account")],
+                    configure: { $0.prefersEphemeralWebBrowserSession = true }
+                ).user
+            } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+                return false
+            }
+        case .apple(let idToken, let nonce):
+            user = try await client.auth.signInWithIdToken(
+                credentials: OpenIDConnectCredentials(provider: .apple, idToken: idToken, nonce: nonce)).user
+        }
+        // Another Google / Apple account picked in the sheet now holds the session: never act on it.
+        guard user.id == current.id else {
+            try? await client.auth.signOut(scope: .local)
+            throw ReauthenticationError.otherAccount
+        }
+        return true
+    }
+
+    // MARK: - Account deletion
+
+    public func deleteAccount(_ request: AccountDeletionRequest) async throws -> AccountDeletionOutcome {
+        guard client.auth.currentUser != nil else { throw AccountDeletionError.forbidden }
+        // ponytail: pending drafts of a deleted staff account stay with the restaurant (like its dishes). Removing
+        // them here would lose them when the server then refuses; the web service would have to do it.
+        let outcome: AccountDeletionOutcome
+        if request.kind == .owner {
+            guard let id = request.restaurantID else { throw AccountDeletionError.invalid }
+            // 1. Close the restaurant (Stripe cancelled server-side). Idempotent: a retry after a failed step 2 is safe.
+            //    Already closed and hidden from this account (retry): straight to step 2.
+            struct SlugRow: Decodable, Sendable { let slug: String }
+            let rows: [SlugRow] = try await client.from("tenants").select("slug").eq("id", value: id.uuidString)
+                .limit(1).execute().value
+            let closedNow = rows.first != nil
+            if let slug = rows.first?.slug {
+                try await postDeletion(kind: .owner, tenantSlug: slug, confirmation: request.confirmation)
+            }
+            // 2. Closing keeps the auth account and its sessions: remove it on the staff path. Refused with
+            //    ownerMustClose while the owner still runs other restaurants: the account stays active for them.
+            do {
+                try await postDeletion(kind: .staff, tenantSlug: nil, confirmation: "supprimer")
+                outcome = .accountDeleted
+            } catch AccountDeletionError.ownerMustClose where closedNow {
+                outcome = .restaurantClosedAccountKept
+            }
+        } else {
+            try await postDeletion(kind: .staff, tenantSlug: nil, confirmation: request.confirmation)
+            outcome = .accountDeleted
+        }
+        // Forget the session on this device, like the web.
+        try? await client.auth.signOut(scope: .local)
+        return outcome
+    }
+
+    /// One call to the web service. Success is only 200 {"status":"deleted"}.
+    private func postDeletion(kind: AccountDeletionRequest.Kind, tenantSlug: String?, confirmation: String) async throws {
+        struct Body: Encodable { let kind: String; let tenantSlug: String?; let confirmation: String }
+        var http = URLRequest(url: accountDeletionURL)
+        http.httpMethod = "POST"
+        http.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        http.setValue("Bearer \(try await client.auth.session.accessToken)", forHTTPHeaderField: "Authorization")
+        http.httpBody = try JSONEncoder().encode(Body(kind: kind.rawValue, tenantSlug: tenantSlug, confirmation: confirmation))
+        let (data, response) = try await session.data(for: http)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        struct Answer: Decodable { let status: String? }
+        guard status == 200, (try? JSONDecoder().decode(Answer.self, from: data))?.status == "deleted" else {
+            throw AccountDeletionError.from(status: status, body: data)
         }
     }
 
-    public func requestAccountDeletion() async throws {
-        let status: String = try await client.rpc("request_account_deletion").execute().value
-        guard status == "requested" else { throw SupabaseNetworkingError.notAllowed }
+    // MARK: - Minimum version
+
+    public func appVersionRequirement() async throws -> AppVersionRequirement? {
+        struct Row: Decodable, Sendable { let min_version: String; let store_url: String? }
+        let rows: [Row] = try await client.from("mobile_app_config").select("min_version, store_url")
+            .eq("platform", value: "ios").limit(1).execute().value
+        return rows.first.map { AppVersionRequirement(minVersion: $0.min_version, storeURL: $0.store_url.flatMap(URL.init)) }
     }
 
-    // MARK: - Restaurants (= Tenants in À Table SaaS)
+    // MARK: - Restaurants (= Tenants in Attabl SaaS)
 
     public func fetchRestaurants(userID: UUID) async throws -> [Restaurant] {
         struct LinkRow: Decodable, Sendable {

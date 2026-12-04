@@ -81,6 +81,60 @@ private let newPath = "tenant/dish-2.jpg"
     #expect(same.isEmpty)
 }
 
+@Test func minimumVersionComparesNumerically() {
+    let req = AppVersionRequirement(minVersion: "1.2", storeURL: nil)
+    #expect(req.blocks(current: "1.1.9"))
+    #expect(req.blocks(current: "1.0"))
+    #expect(!req.blocks(current: "1.2"))
+    #expect(!req.blocks(current: "1.2.0"))
+    #expect(!req.blocks(current: "1.10"))
+    #expect(!req.blocks(current: "2"))
+    // An unreadable value never locks the app.
+    #expect(!AppVersionRequirement(minVersion: "", storeURL: nil).blocks(current: "1.0.0"))
+    #expect(!AppVersionRequirement(minVersion: "v2", storeURL: nil).blocks(current: "1.0.0"))
+    #expect(!req.blocks(current: "1..0"))
+}
+
+@Test func accountDeletionErrorsAreReadFromTheServer() {
+    for code in ["rateLimited", "invalid", "mismatch", "forbidden", "ownerMustClose", "failed"] {
+        let error = AccountDeletionError.from(status: 400, body: Data(#"{"error":"\#(code)"}"#.utf8))
+        #expect(error.rawValue == code)
+        #expect(UserMessage.from(error) != "Une erreur est survenue. Réessayez.")   // each code has its own French text
+    }
+    // Endpoint missing or an HTML error page: decided by the HTTP status, never a raw message.
+    #expect(AccountDeletionError.from(status: 404, body: Data("<html>".utf8)) == .failed)
+    #expect(AccountDeletionError.from(status: 401, body: Data()) == .forbidden)
+    #expect(AccountDeletionError.from(status: 429, body: Data()) == .rateLimited)
+    #expect(AccountDeletionError.from(status: 400, body: Data(#"{"error":"unknown"}"#.utf8)) == .failed)
+}
+
+@Test func deletionConfirmationMatchesLikeTheWeb() {
+    #expect(AccountDeletionRequest.normalize("  Chez   Flora ") == AccountDeletionRequest.normalize("chez flora"))
+    #expect(AccountDeletionRequest.normalize("SUPPRIMER") == "supprimer")
+}
+
+@Test func mockDeletionChecksTheConfirmation() async throws {
+    let mock = MockNetworking()
+    let owner = Restaurant.mocks[0]
+    await #expect(throws: AccountDeletionError.mismatch) {
+        _ = try await mock.deleteAccount(AccountDeletionRequest(kind: .owner, restaurantID: owner.id, confirmation: "autre"))
+    }
+    // Owner of a single restaurant: closed, then the account goes too.
+    #expect(try await mock.deleteAccount(
+        AccountDeletionRequest(kind: .owner, restaurantID: owner.id, confirmation: owner.name)) == .accountDeleted)
+    // Owner of another restaurant: this one closes, the account stays for the other.
+    let twoOwned = MockNetworking(restaurants: [owner, Restaurant(name: "Autre", city: "Douala", role: .owner)])
+    #expect(try await twoOwned.deleteAccount(
+        AccountDeletionRequest(kind: .owner, restaurantID: owner.id, confirmation: owner.name)) == .restaurantClosedAccountKept)
+    // Staff path: refused while an open restaurant is owned (like the server), accepted otherwise.
+    await #expect(throws: AccountDeletionError.ownerMustClose) {
+        _ = try await mock.deleteAccount(AccountDeletionRequest(kind: .staff, restaurantID: nil, confirmation: "supprimer"))
+    }
+    let staff = MockNetworking(restaurants: [Restaurant.mocks[1]])
+    #expect(try await staff.deleteAccount(
+        AccountDeletionRequest(kind: .staff, restaurantID: nil, confirmation: "DELETE")) == .accountDeleted)
+}
+
 @Test func malformedImagesNeverBreakTheMenu() throws {
     struct Row: Decodable { let images: StringList? }
     let rows = try JSONDecoder().decode([Row].self, from: Data(#"[{"images":{}},{"images":["a"]},{"images":null}]"#.utf8))

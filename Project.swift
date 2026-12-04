@@ -5,6 +5,25 @@ import ProjectDescription
 // and the Apple provider enabled on Supabase with client ID com.attable.atfood. Turn on with the team switch below.
 let signInWithApple = false
 
+// Backend per build configuration (read by App/Env.swift through Info.plist). Release = production. Debug = a test
+// instance, never production: the local Supabase stack by default (README.md). Another test instance: set
+// TUIST_SUPABASE_URL / TUIST_SUPABASE_KEY / TUIST_ACCOUNT_DELETION_URL before `tuist generate`, or pass
+// SUPABASE_URL=... (same names) to xcodebuild.
+let debugBackend: SettingsDictionary = [
+    "SUPABASE_URL": .string(Environment.supabaseUrl.getString(default: "http://127.0.0.1:54321")),
+    // Public demo anon key of every local Supabase stack (`supabase status`: ANON_KEY).
+    "SUPABASE_KEY": .string(Environment.supabaseKey.getString(
+        default: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A-PIjWeK8-yS9Jbx8uFsvdjpezaxBvsuKYD8ys")),
+    // Web dashboard started by attabl-saas scripts/run-journeys-local.sh (port 3100).
+    "ATF_ACCOUNT_DELETION_URL": .string(Environment.accountDeletionUrl.getString(
+        default: "http://127.0.0.1:3100/api/mobile/account-deletion")),
+]
+let releaseBackend: SettingsDictionary = [
+    "SUPABASE_URL": "https://nqufpobuozrzwpeijkxt.supabase.co",
+    "SUPABASE_KEY": "sb_publishable_fQdI_8_7tppUUK0wiiIspQ_fj1M7Iux",
+    "ATF_ACCOUNT_DELETION_URL": "https://attabl.com/api/mobile/account-deletion",
+]
+
 let project = Project(
     name: "ATFood",
     organizationName: "ATTable",
@@ -39,6 +58,10 @@ let project = Project(
             "DEVELOPMENT_TEAM": "XK5L7S88SQ",
             // Crash reporting (public client key): Sentry project atfood-ios, separate from the web SaaS.
             "SENTRY_DSN": "https://45662e65d94b1ec596d839ba19a0aaeb@o4510850246508544.ingest.de.sentry.io/4512434663325776",
+        ],
+        configurations: [
+            .debug(name: .debug, settings: debugBackend),
+            .release(name: .release, settings: releaseBackend),
         ]
     ),
     targets: [
@@ -67,6 +90,9 @@ let project = Project(
                 "ITSAppUsesNonExemptEncryption": .boolean(false),
                 "NSCameraUsageDescription": .string("Atfood utilise l'appareil photo pour photographier vos plats et les publier sur votre menu."),
                 "SentryDSN": .string("$(SENTRY_DSN)"),
+                "ATFSupabaseURL": .string("$(SUPABASE_URL)"),
+                "ATFSupabaseKey": .string("$(SUPABASE_KEY)"),
+                "ATFAccountDeletionURL": .string("$(ATF_ACCOUNT_DELETION_URL)"),
                 "ATFSignInWithApple": .boolean(signInWithApple),
             ]),
             sources: ["App/**"],

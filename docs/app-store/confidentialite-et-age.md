@@ -6,8 +6,10 @@ Suivi publicitaire : **Non**. Aucune donnée n'est utilisée pour suivre l'utili
 
 | Type de donnée | Collectée | Liée à l'identité | Finalité |
 | --- | --- | --- | --- |
+| Nom | Oui | Oui | Fonctionnement de l'app (profil ; transmis par Google ou Apple à la connexion) |
 | Adresse e-mail | Oui | Oui | Fonctionnement de l'app (connexion) |
 | Identifiant utilisateur | Oui | Oui | Fonctionnement de l'app |
+| Identifiants : ID de l'appareil | Oui | Non | Fonctionnement de l'app (identifiant d'installation aléatoire joint aux rapports Sentry) |
 | Photos ou vidéos | Oui | Oui | Fonctionnement de l'app (photos des plats) |
 | Autre contenu utilisateur (noms, prix, descriptions des plats) | Oui | Oui | Fonctionnement de l'app |
 | Données de plantage | Oui | Non | Fonctionnement de l'app |

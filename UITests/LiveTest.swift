@@ -1,8 +1,9 @@
 import XCTest
 
-/// End-to-end against the real Supabase backend (no mock). Skipped unless credentials are given:
+/// End-to-end against a real backend (no mock): the Debug build's test instance, the local Supabase stack by default
+/// (README.md), never production. Skipped unless credentials are given:
 ///   TEST_RUNNER_ATF_LIVE_EMAIL=… TEST_RUNNER_ATF_LIVE_PASSWORD=… xcodebuild test … -only-testing:ATFoodUITests/LiveTest
-/// Expects the App Review demo restaurant (docs/app-store/demo-account.sql). testLive02 also needs one pending draft.
+/// Expects the demo restaurant seeded locally (docs/app-store/demo-account.sql). testLive02 also needs one pending draft.
 final class LiveTest: XCTestCase {
 
     var app: XCUIApplication!
@@ -89,41 +90,40 @@ final class LiveTest: XCTestCase {
         sleep(2)   // fetch finished
     }
 
-    /// Owner account (set ATF_LIVE_OWNER=1): deletion cannot be immediate, the app records a request instead.
-    func testLive05_ownerDeletionRequest() throws {
-        guard ProcessInfo.processInfo.environment["ATF_LIVE_OWNER"] == "1" else {
-            throw XCTSkip("Set ATF_LIVE_OWNER=1 with a throwaway owner account")
+    /// Owner account (set ATF_LIVE_OWNER=1 and ATF_LIVE_RESTAURANT=<its restaurant name>): closes that restaurant
+    /// through the local dashboard service, then the app signs out.
+    func testLive05_ownerClosesRestaurant() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard env["ATF_LIVE_OWNER"] == "1", let restaurant = env["ATF_LIVE_RESTAURANT"] else {
+            throw XCTSkip("Set ATF_LIVE_OWNER=1 and ATF_LIVE_RESTAURANT with a throwaway owner account")
         }
-        app.buttons["profileButton"].tap()
-        let row = app.buttons["deleteAccountRow"]
-        XCTAssertTrue(row.waitForExistence(timeout: 5))
-        row.tap()
-        let confirm = app.buttons.matching(
-            NSPredicate(format: "label == 'Supprimer mon compte' AND identifier != 'deleteAccountRow'")).firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        confirm.tap()
-        XCTAssertTrue(app.alerts["Supprimer aussi l'établissement ?"].waitForExistence(timeout: 15), "Owner case not explained: \(errorText())")
-        shot("live05_owner_explained")
-        app.alerts.buttons["Demander la suppression"].tap()
-        XCTAssertTrue(app.alerts["Demande enregistrée"].waitForExistence(timeout: 15), "Request not recorded: \(errorText())")
-        shot("live05_request_recorded")
-        app.alerts.buttons["OK"].tap()
-        XCTAssertTrue(app.buttons["Se déconnecter"].exists, "Owner should stay signed in until the request is processed")
+        deleteThroughSheet(confirmation: restaurant, password: env["ATF_LIVE_PASSWORD"] ?? "")
     }
 
     func testLive03_deleteThrowawayAccount() throws {
-        guard ProcessInfo.processInfo.environment["ATF_LIVE_ALLOW_DELETE"] == "1" else {
+        let env = ProcessInfo.processInfo.environment
+        guard env["ATF_LIVE_ALLOW_DELETE"] == "1" else {
             throw XCTSkip("Set ATF_LIVE_ALLOW_DELETE=1 with a throwaway account")
         }
+        deleteThroughSheet(confirmation: "SUPPRIMER", password: env["ATF_LIVE_PASSWORD"] ?? "")
+    }
+
+    /// Profile > Supprimer mon compte: typed confirmation, password again, then signed out.
+    private func deleteThroughSheet(confirmation: String, password: String) {
         app.buttons["profileButton"].tap()
         let row = app.buttons["deleteAccountRow"]
+        for _ in 0..<5 where !row.waitForExistence(timeout: 1) { app.swipeUp() }
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
-        let confirm = app.buttons.matching(
-            NSPredicate(format: "label == 'Supprimer mon compte' AND identifier != 'deleteAccountRow'")).firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        confirm.tap()
-        XCTAssertTrue(app.buttons["Se connecter"].waitForExistence(timeout: 20), "Deletion did not sign out")
+        let field = app.textFields["deletionConfirmation"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Deletion sheet missing")
+        field.tap(); field.typeText(confirmation)
+        let secure = app.secureTextFields["deletionPassword"]
+        XCTAssertTrue(secure.waitForExistence(timeout: 5), "Password re-authentication missing")
+        secure.tap(); secure.typeText(password)
+        shot("live_deletion_filled")
+        app.buttons["deletionSubmit"].tap()
+        XCTAssertTrue(app.buttons["Se connecter"].waitForExistence(timeout: 30), "Deletion did not sign out: \(errorText())")
     }
 
     // MARK: - Helpers

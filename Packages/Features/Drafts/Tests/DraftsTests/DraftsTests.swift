@@ -10,14 +10,18 @@ private final class FailingDelete: ATFNetworking, @unchecked Sendable {
     func signInWithApple(idToken: String, nonce: String) async throws -> AppUser { AppUser.mock }
     func restoreSession() async -> AppUser? { nil }
     func signOut() async throws {}
-    func deleteAccount() async throws -> AccountDeletionResult { .deleted }
+    func needsSecondFactor() async throws -> Bool { false }
+    func verifySecondFactor(code: String) async throws -> AppUser { AppUser.mock }
+    func reauthenticationMethod() async -> ReauthenticationMethod { .password }
+    func reauthenticate(_ proof: ReauthenticationProof) async throws -> Bool { true }
+    func deleteAccount(_ request: AccountDeletionRequest) async throws -> AccountDeletionOutcome { .accountDeleted }
+    func appVersionRequirement() async throws -> AppVersionRequirement? { nil }
     func fetchRestaurants(userID: UUID) async throws -> [Restaurant] { [] }
     func fetchMenuItems(restaurantID: UUID) async throws -> [MenuItem] { [] }
     func fetchCategories(restaurantID: UUID) async throws -> [MenuCategory] { [] }
     func fetchMenus(restaurantID: UUID) async throws -> [MenuRef] { [] }
     func createCategory(name: String, menuID: UUID?, restaurantID: UUID) async throws -> MenuCategory { MenuCategory(name: name) }
     func createMenuItem(_ item: MenuItem, categoryID: UUID, restaurantID: UUID) async throws -> MenuItem { item }
-    func requestAccountDeletion() async throws {}
     func setAvailability(dishID: UUID, isAvailable: Bool, restaurantID: UUID) async throws {}
     func updateMenuItem(_ item: MenuItem, from original: MenuItem, restaurantID: UUID) async throws -> MenuItem { item }
     func attachPhoto(imageData: Data, toDishID dishID: UUID, restaurantID: UUID) async throws -> URL { URL(string: "https://x")! }

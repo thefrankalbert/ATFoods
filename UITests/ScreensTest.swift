@@ -130,11 +130,10 @@ final class ScreensTest: XCTestCase {
         shot("16_profile")
         let deleteRow = app.buttons["deleteAccountRow"]
         deleteRow.coordinate(withNormalizedOffset: .init(dx: 0.75, dy: 0.5)).tap()   // empty part of the row, right of the label
-        XCTAssertTrue(app.staticTexts["Supprimer définitivement votre compte ?"].waitForExistence(timeout: 3),
+        XCTAssertTrue(app.staticTexts["Fermer ce restaurant et supprimer mon compte ?"].waitForExistence(timeout: 3),
                       "Profile row dead outside its label")
         shot("17_delete_confirm")
-        if app.buttons["Annuler"].exists { app.buttons["Annuler"].tap() }   // sheet on older iOS
-        else { app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.62)).tap() }   // popover: tap outside
+        app.buttons["Annuler"].tap()
         sleep(1)
 
         // Swipe right goes back from a pushed screen (on the window: in an iPad window it is not at the screen origin).

@@ -4,7 +4,19 @@ import Models
 #if DEBUG
 
 public final class MockNetworking: ATFNetworking {
-    public init() {}
+    /// The account has an authenticator app: sign-in asks for a code (valid: 123456).
+    let requiresSecondFactor: Bool
+    let restaurants: [Restaurant]
+    let reauthentication: ReauthenticationMethod
+
+    public init(requiresSecondFactor: Bool = false, restaurants: [Restaurant] = Restaurant.mocks,
+                reauthentication: ReauthenticationMethod = .password) {
+        self.requiresSecondFactor = requiresSecondFactor
+        self.restaurants = restaurants
+        self.reauthentication = reauthentication
+    }
+
+    public static let validSecondFactorCode = "123456"
 
     public func signIn(email: String, password: String) async throws -> AppUser {
         try await Task.sleep(for: .milliseconds(700))
@@ -24,14 +36,43 @@ public final class MockNetworking: ATFNetworking {
 
     public func restoreSession() async -> AppUser? { nil }   // UI tests always start logged out
 
-    public func deleteAccount() async throws -> AccountDeletionResult {
+    public func needsSecondFactor() async throws -> Bool { requiresSecondFactor }
+
+    public func verifySecondFactor(code: String) async throws -> AppUser {
         try await Task.sleep(for: .milliseconds(300))
-        return .soleOwner(restaurant: "Chez Flora")
+        guard code == Self.validSecondFactorCode else { throw ATFError.invalidCode }
+        return AppUser.mock
     }
 
-    public func requestAccountDeletion() async throws {
+    public func reauthenticationMethod() async -> ReauthenticationMethod { reauthentication }
+
+    public func reauthenticate(_ proof: ReauthenticationProof) async throws -> Bool {
         try await Task.sleep(for: .milliseconds(300))
+        if case .password(let password) = proof, password.isEmpty { throw ATFError.invalidCredentials }
+        return true
     }
+
+    /// Same checks as the web service: restaurant name (owner) or SUPPRIMER / DELETE (staff).
+    /// Owner of another restaurant in `restaurants`: that account stays.
+    public func deleteAccount(_ request: AccountDeletionRequest) async throws -> AccountDeletionOutcome {
+        try await Task.sleep(for: .milliseconds(300))
+        let typed = AccountDeletionRequest.normalize(request.confirmation)
+        switch request.kind {
+        case .owner:
+            guard let restaurant = restaurants.first(where: { $0.id == request.restaurantID }) else {
+                throw AccountDeletionError.forbidden
+            }
+            guard typed == AccountDeletionRequest.normalize(restaurant.name) else { throw AccountDeletionError.mismatch }
+            let ownsOthers = restaurants.contains { $0.role == .owner && $0.id != restaurant.id }
+            return ownsOthers ? .restaurantClosedAccountKept : .accountDeleted
+        case .staff:
+            guard ["supprimer", "delete"].contains(typed) else { throw AccountDeletionError.mismatch }
+            guard !restaurants.contains(where: { $0.role == .owner }) else { throw AccountDeletionError.ownerMustClose }
+            return .accountDeleted
+        }
+    }
+
+    public func appVersionRequirement() async throws -> AppVersionRequirement? { nil }
 
     public func signOut() async throws {
         try await Task.sleep(for: .milliseconds(200))
@@ -39,7 +80,7 @@ public final class MockNetworking: ATFNetworking {
 
     public func fetchRestaurants(userID: UUID) async throws -> [Restaurant] {
         try await Task.sleep(for: .milliseconds(400))
-        return Restaurant.mocks
+        return restaurants
     }
 
     public func fetchMenuItems(restaurantID: UUID) async throws -> [MenuItem] {
@@ -115,10 +156,12 @@ public final class MockNetworking: ATFNetworking {
 
 public enum ATFError: UserFacingError, Sendable {
     case invalidCredentials
+    case invalidCode
 
     public var errorDescription: String? {
         switch self {
         case .invalidCredentials: return "Email ou mot de passe incorrect."
+        case .invalidCode: return "Code incorrect. Vérifiez le code affiché par votre application d'authentification."
         }
     }
 }

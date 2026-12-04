@@ -7,20 +7,23 @@ public struct ProfileView: View {
     @Bindable var store: ProfileStore
     let networking: any ATFNetworking
     @Environment(\.openURL) private var openURL
-    @State private var confirmDeletion = false
     @State private var mailFallback = false
     /// nil when the user has a single restaurant (row hidden).
     let onSwitchRestaurant: (() -> Void)?
+    /// Opens the deletion sheet (confirmation, fresh sign-in, web service), shared with the empty restaurant picker.
+    let onDeleteAccount: () -> Void
     let onSignOut: () -> Void
 
     public init(
         store: ProfileStore,
         networking: any ATFNetworking,
         onSwitchRestaurant: (() -> Void)? = nil,
+        onDeleteAccount: @escaping () -> Void,
         onSignOut: @escaping () -> Void
     ) {
         self.onSwitchRestaurant = onSwitchRestaurant
         self.store = store; self.networking = networking
+        self.onDeleteAccount = onDeleteAccount
         self.onSignOut = onSignOut
     }
 
@@ -38,34 +41,6 @@ public struct ProfileView: View {
         }
         .background(Color.atfBg.ignoresSafeArea())
         .atfScreen("Profil")
-        .confirmationDialog("Supprimer définitivement votre compte ?", isPresented: $confirmDeletion, titleVisibility: .visible) {
-            Button("Supprimer mon compte", role: .destructive) {
-                Task {
-                    await store.deleteAccount(networking: networking)
-                    if store.deletionOutcome == .deleted { onSignOut() }
-                }
-            }
-            Button("Annuler", role: .cancel) {}
-        } message: {
-            Text("Votre accès à tous vos restaurants et vos données personnelles sont supprimés. Les plats et photos de vos restaurants restent en ligne. Cette action est irréversible.")
-        }
-        .alert(deletionAlertTitle, isPresented: deletionAlertShown) {
-            switch store.deletionOutcome {
-            case .soleOwner, .groupOwner:
-                // Apple 5.1.1(v): the deletion is started here, in the app, not by writing to support.
-                Button("Demander la suppression", role: .destructive) {
-                    Task { await store.requestDeletion(networking: networking) }
-                }
-                Button("Annuler", role: .cancel) {}
-            case .requested:
-                Button("OK", role: .cancel) {}
-            default:
-                Button("Contacter le support") { requestAccountDeletion() }
-                Button("OK", role: .cancel) {}
-            }
-        } message: {
-            Text(deletionAlertMessage)
-        }
         .alert("Écrivez-nous", isPresented: $mailFallback) {
             Button("Copier l'adresse") { UIPasteboard.general.string = AttablWeb.supportEmail }
             Button("OK", role: .cancel) {}
@@ -153,11 +128,10 @@ public struct ProfileView: View {
     /// Destructive action, apart and in red (sign-out is the ordinary action).
     private var deletionCard: some View {
         settingsRow(icon: "person.crop.circle.badge.xmark",
-                    label: store.isDeleting ? "Suppression en cours…" : "Supprimer mon compte",
+                    label: "Supprimer mon compte",
                     tint: Color.atfDanger,
-                    action: { confirmDeletion = true })
-            .accessibilityIdentifier("deleteAccountRow")   // the confirmation button has the same label
-            .disabled(store.isDeleting)
+                    action: onDeleteAccount)
+            .accessibilityIdentifier("deleteAccountRow")   // the sheet's button can have the same label
             .modifier(SettingsCard())
             .padding(.top, 16)
     }
@@ -188,41 +162,6 @@ public struct ProfileView: View {
 
     private func reportBug() {
         sendMail(subject: "Bug Atfood", body: "\n\n\nAtfood \(appVersion) · \(store.restaurant.name)")
-    }
-
-    private var deletionAlertShown: Binding<Bool> {
-        Binding(
-            get: { store.deletionError != nil || store.deletionOutcome.map { $0 != .deleted } == true },
-            set: { if !$0 { store.deletionError = nil; store.deletionOutcome = nil } }
-        )
-    }
-
-    private var deletionAlertTitle: String {
-        if store.deletionError != nil { return "Suppression impossible" }
-        switch store.deletionOutcome {
-        case .soleOwner, .groupOwner: return "Supprimer aussi l'établissement ?"
-        case .requested: return "Demande enregistrée"
-        default: return "Compte non supprimé"
-        }
-    }
-
-    private var deletionAlertMessage: String {
-        if let error = store.deletionError { return error }
-        switch store.deletionOutcome {
-        case .soleOwner(let restaurant):
-            return "Vous êtes le seul propriétaire de « \(restaurant) ». Supprimer votre compte ferme aussi cet établissement : sa carte en ligne, ses plats et ses photos seront supprimés. Votre demande est traitée sous 30 jours."
-        case .groupOwner:
-            return "Vous êtes le propriétaire de votre établissement sur À Table. Supprimer votre compte ferme aussi l'établissement : sa carte en ligne, ses plats et ses photos seront supprimés. Votre demande est traitée sous 30 jours."
-        case .requested:
-            return "Votre compte et votre établissement seront supprimés sous 30 jours. Une confirmation sera envoyée à \(store.user.email). Pour annuler la demande, écrivez à \(AttablWeb.supportEmail)."
-        default:
-            return "Ce compte est géré par l'équipe À Table. Contactez le support pour le supprimer."
-        }
-    }
-
-    private func requestAccountDeletion() {
-        sendMail(subject: "Suppression de compte Atfood",
-                 body: "Bonjour,\n\nJe demande la suppression de mon compte \(store.user.email) et de mes données personnelles.\n\nMerci.")
     }
 
     /// Opens Mail; without a mail app, shows the address (openURL would otherwise fail silently).
@@ -285,6 +224,6 @@ private struct SettingsCard: ViewModifier {
 #Preview("ProfileView") {
     let store = ProfileStore(user: AppUser.mock, restaurant: Restaurant.mocks[0])
     return ProfileView(store: store, networking: MockNetworking(),
-                       onSignOut: {})
+                       onDeleteAccount: {}, onSignOut: {})
 }
 #endif

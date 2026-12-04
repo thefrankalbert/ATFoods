@@ -118,19 +118,14 @@ final class NewOwnerJourney: XCTestCase {
         XCTAssertTrue(home.waitForExistence(timeout: 10), "Back asked to discard though everything was saved")
         pause()
 
-        // 6. Profile: a sole owner cannot delete the account; then sign out
+        // 6. Profile: an owner is told deletion closes the restaurant (cancelled here); then sign out
         app.buttons["profileButton"].tap(); pause()
         app.swipeUp(); pause()
         app.buttons["deleteAccountRow"].tap()
-        let confirm = app.buttons.matching(
-            NSPredicate(format: "label == 'Supprimer mon compte' AND identifier != 'deleteAccountRow'")).firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5)); pause()
-        confirm.tap()
-        XCTAssertTrue(app.staticTexts["Compte non supprimé"].waitForExistence(timeout: 20), "Owner guard not shown")
-        let ownerMessage = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'propriétaire'")).firstMatch
-        XCTAssertTrue(ownerMessage.exists, "Owner told the account is managed by the À Table team")
-        pause(); shot("sole_owner"); pause()
-        app.buttons["OK"].tap(); pause()
+        XCTAssertTrue(app.staticTexts["Fermer ce restaurant et supprimer mon compte ?"].waitForExistence(timeout: 5),
+                      "Owner not told the restaurant closes")
+        pause(); shot("owner_deletion"); pause()
+        app.buttons["Annuler"].tap(); pause()
         app.buttons["Se déconnecter"].tap()
         XCTAssertTrue(app.buttons["Se connecter"].waitForExistence(timeout: 10), "Sign-out failed")
         pause()

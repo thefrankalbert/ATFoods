@@ -11,17 +11,19 @@ public struct RestaurantPickerView: View {
     /// Set when opened from the profile ("Changer de restaurant"): lets the user go back unchanged.
     /// Opened from the profile: the system back button returns there. From login there is nothing to go back to.
     let canGoBack: Bool
+    let onDeleteAccount: (() -> Void)?
     @State private var isRetrying = false
     @State private var confirmSignOut = false
 
     public init(store: AuthStore, onContinue: @escaping () -> Void,
                 onRetry: @escaping () async -> Void, onSignOut: @escaping () -> Void,
-                canGoBack: Bool = false) {
+                canGoBack: Bool = false, onDeleteAccount: (() -> Void)? = nil) {
         self.store = store
         self.onContinue = onContinue
         self.onRetry = onRetry
         self.onSignOut = onSignOut
         self.canGoBack = canGoBack
+        self.onDeleteAccount = onDeleteAccount
     }
 
     public var body: some View {
@@ -69,11 +71,24 @@ public struct RestaurantPickerView: View {
                         }
                         .padding(.top, 40)
                     } else if store.restaurants.isEmpty {
-                        Text("Aucun établissement accessible avec ce compte. Il faut être propriétaire, admin ou manager d'un restaurant À Table actif.")
+                        Text("Aucun établissement accessible avec ce compte. Il faut être propriétaire, admin ou manager d'un restaurant Attabl actif.")
                             .font(.atfBody)
                             .foregroundStyle(Color.atfText2)
                             .multilineTextAlignment(.center)
                             .padding(.top, 40)
+                        // An account created in the app (Google, Apple) with no restaurant can still be removed
+                        // here (Apple 5.1.1(v)): there is no profile screen without a restaurant.
+                        if let onDeleteAccount {
+                            Button(action: onDeleteAccount) {
+                                Text("Supprimer mon compte")
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(Color.atfDanger)
+                                    .underline()
+                                    .frame(minHeight: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .accessibilityIdentifier("deleteAccountRow")
+                        }
                     }
                     ForEach(store.restaurants) { restaurant in
                         RestaurantRow(
