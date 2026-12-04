@@ -52,8 +52,6 @@ custom_rules:
     severity: error
     excluded:
       - ".*/DesignSystem/.*"
-      # ponytail: Auth belongs to another in-flight change (onboarding over photos). Remove this line once it uses atfOnMedia.
-      - ".*/Auth/.*"
       - "UITests/.*"
   no_fixed_system_font_size:
     name: ".font(.system(size:) outside DesignSystem"
@@ -62,4 +60,3 @@ custom_rules:
     severity: error
     excluded:
       - ".*/DesignSystem/.*"
-      - ".*/Auth/.*"

@@ -9,8 +9,6 @@ import Networking
     #expect(store.user.id == AppUser.mock.id)
     #expect(store.restaurant.id == Restaurant.mocks[0].id)
     #expect(!store.isSigningOut)
-    #expect(!store.isDeleting)
-    #expect(store.deletionError == nil)
 }
 
 @MainActor @Test func signOutEndsIdle() async {

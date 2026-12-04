@@ -79,7 +79,7 @@ public struct OnboardingView: View {
 
     private var backdrop: some View {
         ZStack {
-            Color.black
+            Color.atfMedia
                 .overlay {
                     if let path = Bundle.module.path(forResource: slides[currentIndex].imageName, ofType: "jpg"),
                        let image = UIImage(contentsOfFile: path) {
@@ -93,11 +93,13 @@ public struct OnboardingView: View {
                 .onAppear { if !reduceMotion { kenBurnsScale = 1.08 } }
 
             // Scrims sized to the screen: the text sits on busy food photos and must stay readable.
-            LinearGradient(stops: [.init(color: .black.opacity(0.55), location: 0),
-                                   .init(color: .clear, location: 0.22),
+            // Top scrim is denser and holds longer: "Passer" and the wordmark stay at 4.5:1 or more on any photo.
+            LinearGradient(stops: [.init(color: Color.atfMedia.opacity(0.72), location: 0),
+                                   .init(color: Color.atfMedia.opacity(0.55), location: 0.10),
+                                   .init(color: .clear, location: 0.26),
                                    .init(color: .clear, location: 0.42),
-                                   .init(color: .black.opacity(0.65), location: 0.72),
-                                   .init(color: .black.opacity(0.92), location: 1)],
+                                   .init(color: Color.atfMedia.opacity(0.65), location: 0.72),
+                                   .init(color: Color.atfMedia.opacity(0.92), location: 1)],
                            startPoint: .top, endPoint: .bottom)
         }
         .accessibilityHidden(true)
@@ -108,12 +110,12 @@ public struct OnboardingView: View {
     private var topBar: some View {
         VStack(spacing: 12) {
             HStack {
-                ATFWordmark(size: 22, color: .white)
+                ATFWordmark(size: 22, color: Color.atfOnMedia)
                 Spacer()
                 Button { onFinish() } label: {
                     Text("Passer")
                         .font(.atfSubhead)
-                        .foregroundStyle(.white.opacity(0.85))
+                        .foregroundStyle(Color.atfOnMedia)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }
@@ -126,7 +128,7 @@ public struct OnboardingView: View {
             HStack(spacing: 6) {
                 ForEach(0..<3, id: \.self) { i in
                     RoundedRectangle(cornerRadius: 2)
-                        .fill(i == currentIndex ? Color.white : Color.white.opacity(0.3))
+                        .fill(i == currentIndex ? Color.atfOnMedia : Color.atfOnMedia.opacity(0.3))
                         .frame(height: 3)
                         .animation(.easeInOut(duration: 0.3), value: currentIndex)
                 }
@@ -143,10 +145,10 @@ public struct OnboardingView: View {
             Text(slides[currentIndex].tag.uppercased())
                 .font(.atfOverline)
                 .tracking(1.0)
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.atfOnMedia)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 5)
-                .background(.white.opacity(0.2))
+                .background(Color.atfOnMedia.opacity(0.2))
                 .clipShape(Capsule())
 
             // Title with italic accent (system serif: New York)
@@ -155,14 +157,14 @@ public struct OnboardingView: View {
                     .font(.system(.largeTitle, design: .serif, weight: .medium))
                 + Text(slides[currentIndex].titleItalic)
                     .font(.system(.largeTitle, design: .serif, weight: .medium).italic())
-                    .foregroundColor(Color.white.opacity(0.75))
+                    .foregroundColor(Color.atfOnMedia.opacity(0.75))
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Color.atfOnMedia)
 
             // Body
             Text(slides[currentIndex].body)
                 .font(.callout)
-                .foregroundStyle(Color.white.opacity(0.8))
+                .foregroundStyle(Color.atfOnMedia.opacity(0.8))
                 .lineSpacing(4)
 
             Spacer().frame(height: 8)
@@ -172,7 +174,7 @@ public struct OnboardingView: View {
                 HStack(spacing: 6) {
                     ForEach(0..<3, id: \.self) { i in
                         Circle()
-                            .fill(i == currentIndex ? Color.white : Color.white.opacity(0.3))
+                            .fill(i == currentIndex ? Color.atfOnMedia : Color.atfOnMedia.opacity(0.3))
                             .frame(width: i == currentIndex ? 8 : 6,
                                    height: i == currentIndex ? 8 : 6)
                             .animation(.spring(response: 0.3), value: currentIndex)
@@ -196,7 +198,7 @@ public struct OnboardingView: View {
                 Text(currentIndex < 2 ? "Continuer" : "Commencer")
                     .font(.atfBodyStr)
                 Image(systemName: "arrow.right.circle.fill")
-                    .font(.system(size: 20))
+                    .font(.title3)
             }
             .foregroundStyle(Color.atfText1)
             .padding(.horizontal, 24)

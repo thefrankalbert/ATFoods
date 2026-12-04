@@ -87,6 +87,7 @@ public struct DishFormView: View {
         }
         .sheet(isPresented: $showCategorySheet) {
             NewCategorySheet(store: store, networking: networking) { showCategorySheet = false }
+                .privacyVeil()   // a sheet draws above the root view's veil
         }
     }
 

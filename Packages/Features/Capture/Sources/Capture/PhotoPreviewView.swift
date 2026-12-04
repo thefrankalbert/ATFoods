@@ -109,6 +109,7 @@ public struct PhotoPreviewView: View {
                     }
                     .onCancel { showCropper = false }
                     .ignoresSafeArea()
+                    .privacyVeil()   // a full screen cover draws above the root view's veil
             }
         }
     }

@@ -184,6 +184,8 @@ public struct AccountDeletionView: View {
                 Section {
                     if store.method == .apple && !store.needsCode {
                         SignInWithAppleButton(.continue, onRequest: prepareApple, onCompletion: finishApple)
+                            // Apple button style enum, not a Color
+                            // swiftlint:disable:next no_raw_white_black
                             .signInWithAppleButtonStyle(.black)
                             .frame(height: 48)
                             .disabled(!store.isConfirmed || store.isWorking)
@@ -255,27 +257,6 @@ public struct AccountDeletionView: View {
             store.error = "Vérification avec Apple impossible. Réessayez."
         }
     }
-}
-
-/// Covers the screen with the wordmark whenever the app is not active, so the app switcher snapshot shows no
-/// account or menu data. Presented sheets draw above their parent: each one applies it too.
-private struct PrivacyVeil: ViewModifier {
-    @Environment(\.scenePhase) private var scenePhase
-
-    func body(content: Content) -> some View {
-        content.overlay {
-            if scenePhase != .active {
-                ATFWordmark(size: 28)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color.atfBg.ignoresSafeArea())
-                    .accessibilityHidden(true)
-            }
-        }
-    }
-}
-
-public extension View {
-    func privacyVeil() -> some View { modifier(PrivacyVeil()) }
 }
 
 #if DEBUG

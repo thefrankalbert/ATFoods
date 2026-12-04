@@ -169,6 +169,8 @@ public struct LoginView: View {
 
             if appleSignInEnabled {
                 SignInWithAppleButton(.continue, onRequest: prepareApple, onCompletion: finishApple)
+                    // Apple button style enum, not a Color
+                    // swiftlint:disable:next no_raw_white_black
                     .signInWithAppleButtonStyle(.black)
                     .frame(height: 52)
                     .clipShape(Capsule())

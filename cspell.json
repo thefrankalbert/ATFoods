@@ -13,7 +13,7 @@
   ],
   "ignoreRegExpList": ["/https?:\\/\\/\\S+/", "/\\b[0-9a-f]{7,}\\b/i", "/`[^`\\n]*`/g"],
   "words": [
-    "Atfood", "Attabl", "Supabase", "Tuist", "Sentry", "SwiftUI", "SwiftLint", "TestFlight", "Mantis",
+    "Atfood", "Attabl", "attabl", "Supabase", "Tuist", "Sentry", "SwiftUI", "SwiftLint", "TestFlight", "Mantis",
     "Thieboudienne", "Thiéboudienne", "Mafé", "Koki", "Ndolé", "bissap", "FCFA", "Dependabot", "OSV", "RLS", "RPC",
     "xcodebuild", "xcresult", "Keychain", "Chez", "Flora", "Maquis", "cspell", "pnpm", "mise", "dSYM",
     "jailbreak", "SDK", "DSN", "UUID", "CDN", "JWT", "ATS", "IPA", "Periphery", "wordmark", "xcworkspace", "xcarchive",

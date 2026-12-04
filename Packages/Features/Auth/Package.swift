@@ -24,7 +24,7 @@ let package = Package(
         ),
         .testTarget(
             name: "AuthTests",
-            dependencies: ["ATFAuth"],
+            dependencies: ["ATFAuth", .product(name: "Models", package: "Models"), .product(name: "Networking", package: "Networking")],
             path: "Tests/AuthTests",
             swiftSettings: [.swiftLanguageMode(.v6), .unsafeFlags(["-warnings-as-errors"])]
         ),
