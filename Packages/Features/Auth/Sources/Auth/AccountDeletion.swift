@@ -27,6 +27,8 @@ import Networking
     /// Platform account: only support can remove it.
     public private(set) var errorNeedsSupport = false
     public private(set) var deleted = false
+    /// Another account was picked in the Google / Apple sheet: networking signed out, closing goes back to login.
+    public private(set) var sessionEnded = false
 
     public init(restaurant: Restaurant?) {
         self.restaurant = restaurant
@@ -40,7 +42,7 @@ import Networking
 
     /// The main button. With Apple (before the code step), the Apple button submits instead.
     public var canSubmit: Bool {
-        guard isConfirmed, !isWorking, let method else { return false }
+        guard isConfirmed, !isWorking, !sessionEnded, let method else { return false }
         if needsCode { return code.filter(\.isNumber).count == 6 }
         switch method {
         case .password: return !password.isEmpty
@@ -54,7 +56,7 @@ import Networking
     }
 
     public func submit(networking: any ATFNetworking, apple: (idToken: String, nonce: String)? = nil) async {
-        guard isConfirmed, !isWorking, let method else { return }
+        guard isConfirmed, !isWorking, !sessionEnded, let method else { return }
         isWorking = true
         defer { isWorking = false }
         error = nil
@@ -74,10 +76,10 @@ import Networking
                 }
                 guard try await networking.reauthenticate(proof) else { return }   // Google sheet closed
                 password = ""
-                if try await networking.needsSecondFactor() {
-                    needsCode = true
-                    return
-                }
+                // Assume the code is needed until the check says otherwise: if it throws, closing still signs out.
+                needsCode = true
+                if try await networking.needsSecondFactor() { return }
+                needsCode = false
             }
             try await networking.deleteAccount(AccountDeletionRequest(
                 kind: kind, restaurantID: kind == .owner ? restaurant?.id : nil, confirmation: confirmation))
@@ -86,6 +88,7 @@ import Networking
             code = ""
             self.error = UserMessage.from(error)
             errorNeedsSupport = (error as? AccountDeletionError) == .forbidden
+            if (error as? ReauthenticationError) == .otherAccount { sessionEnded = true }
         }
     }
 }
@@ -199,6 +202,7 @@ public struct AccountDeletionView: View {
             }
         }
         .interactiveDismissDisabled(store.isWorking)
+        .privacyVeil()   // a sheet draws above the root view's veil
         .task { await store.load(networking: networking) }
         .onChange(of: store.deleted) { _, deleted in if deleted { onDeleted() } }
     }
@@ -243,6 +247,27 @@ public struct AccountDeletionView: View {
             store.error = "Vérification avec Apple impossible. Réessayez."
         }
     }
+}
+
+/// Covers the screen with the wordmark whenever the app is not active, so the app switcher snapshot shows no
+/// account or menu data. Presented sheets draw above their parent: each one applies it too.
+private struct PrivacyVeil: ViewModifier {
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if scenePhase != .active {
+                ATFWordmark(size: 28)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.atfBg.ignoresSafeArea())
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+public extension View {
+    func privacyVeil() -> some View { modifier(PrivacyVeil()) }
 }
 
 #if DEBUG

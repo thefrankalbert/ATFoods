@@ -103,6 +103,7 @@ struct RootView: View {
                             routeView(route)
                         }
                 }
+                .accessibilityHidden(requiredUpdate != nil)   // VoiceOver stays on the update screen
             }
 
             if let toast {
@@ -117,26 +118,23 @@ struct RootView: View {
                 UpdateRequiredView(storeURL: requiredUpdate.storeURL).zIndex(200)
             }
 
-            // App switcher and Control Center: the snapshot shows the wordmark, not the account or the menu.
-            if scenePhase != .active {
-                ATFWordmark(size: 28)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color.atfBg.ignoresSafeArea())
-                    .zIndex(300)
-                    .accessibilityHidden(true)
-            }
         }
+        .privacyVeil()   // app switcher: the snapshot shows the wordmark, not the account or the menu
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: toast != nil)
         .task { await restoreSession() }
-        .task { await checkMinimumVersion() }
+        // At launch and on every return to the app: a minimum raised meanwhile still applies.
+        .task(id: scenePhase) { if scenePhase == .active { await checkMinimumVersion() } }
         .sheet(isPresented: deletionShown) {
             if let deletion {
                 AccountDeletionView(store: deletion, networking: networking) { accountDeleted(deletion) }
             }
         }
         // Session revoked elsewhere (password changed on the web, account removed): back to login.
+        // While the deletion sheet is open, the sheet's own sign-outs are handled when it closes (deletionClosed).
         .task {
-            for await _ in networking.signedOutEvents() where authStore.currentUser != nil { clearSession() }
+            for await _ in networking.signedOutEvents() where authStore.currentUser != nil && deletion == nil {
+                clearSession()
+            }
         }
         // Native back button and back swipe change `path` without calling us: clean up here, once.
         .onChange(of: path) { old, new in leftScreens(old: old, new: new) }
@@ -232,8 +230,9 @@ struct RootView: View {
     private func deletionClosed() {
         guard let store = deletion else { return }
         deletion = nil
-        // Signed in again but the authenticator code was never given: that session has no rights left. Start over.
-        if store.needsCode, !store.deleted {
+        // Signed in again but the authenticator code was never given (no rights left), or another account was picked
+        // in the Google / Apple sheet (already signed out): start over from login.
+        if (store.needsCode || store.sessionEnded), !store.deleted {
             Task {
                 try? await networking.signOut()
                 clearSession()

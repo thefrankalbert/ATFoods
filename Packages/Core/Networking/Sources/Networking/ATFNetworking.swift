@@ -122,7 +122,7 @@ public enum AccountDeletionError: String, UserFacingError, Equatable {
         case .invalid: "Tapez la confirmation demandée."
         case .mismatch: "Ce que vous avez tapé ne correspond pas. Vérifiez et réessayez."
         case .forbidden: "Ce compte ne peut pas être supprimé depuis l'app. Contactez le support."
-        case .ownerMustClose: "Vous êtes propriétaire d'un restaurant ouvert. Ouvrez ce restaurant dans l'app, puis supprimez votre compte depuis son profil : le restaurant sera fermé."
+        case .ownerMustClose: "Vous êtes propriétaire d'un restaurant ouvert. Fermez-le d'abord : depuis son profil dans l'app, ou s'il n'apparaît pas ici, dans Mon compte sur attabl.com."
         case .failed: "Ça n'a pas marché. Réessayez dans un instant."
         }
     }

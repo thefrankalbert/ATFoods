@@ -37,7 +37,7 @@ public struct SupabaseNetworking: ATFNetworking {
     }
 
     /// `accountDeletionURL`: the web service of the same environment (a local Supabase token means nothing to attabl.com).
-    public init(url: URL, anonKey: String, accountDeletionURL: URL = AttablWeb.accountDeletionAPI) {
+    public init(url: URL, anonKey: String, accountDeletionURL: URL) {
         // 20 s without data = failure: a dead network shows an error instead of a minute-long spinner.
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 20
@@ -128,10 +128,11 @@ public struct SupabaseNetworking: ATFNetworking {
     // MARK: - Re-authentication
 
     public func reauthenticationMethod() async -> ReauthenticationMethod {
+        // Google first: an account invited by e-mail that only ever used Google has an email identity but no password.
         let providers = Set((client.auth.currentUser?.identities ?? []).map(\.provider))
-        if providers.isEmpty || providers.contains("email") { return .password }
-        if providers.contains("apple"), !providers.contains("google") { return .apple }
-        return .google
+        if providers.contains("google") { return .google }
+        if providers.contains("apple") { return .apple }
+        return .password
     }
 
     public func reauthenticate(_ proof: ReauthenticationProof) async throws -> Bool {
@@ -143,7 +144,13 @@ public struct SupabaseNetworking: ATFNetworking {
             user = try await client.auth.signIn(email: current.email ?? "", password: password).user
         case .google:
             do {
-                user = try await client.auth.signInWithOAuth(provider: .google, redirectTo: Self.authCallback).user
+                // Same Google account preselected, account chooser forced, no shared Safari cookie: a real choice,
+                // not a silent one-tap reuse of whatever account Safari holds.
+                user = try await client.auth.signInWithOAuth(
+                    provider: .google, redirectTo: Self.authCallback,
+                    queryParams: [("login_hint", current.email), ("prompt", "select_account")],
+                    configure: { $0.prefersEphemeralWebBrowserSession = true }
+                ).user
             } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
                 return false
             }
@@ -162,7 +169,7 @@ public struct SupabaseNetworking: ATFNetworking {
     // MARK: - Account deletion
 
     public func deleteAccount(_ request: AccountDeletionRequest) async throws {
-        guard let userID = client.auth.currentUser?.id else { throw AccountDeletionError.forbidden }
+        guard client.auth.currentUser != nil else { throw AccountDeletionError.forbidden }
         struct Body: Encodable { let kind: String; let tenantSlug: String?; let confirmation: String }
         var slug: String?
         if request.kind == .owner {
@@ -171,9 +178,9 @@ public struct SupabaseNetworking: ATFNetworking {
             let row: SlugRow = try await client.from("tenants").select("slug").eq("id", value: id.uuidString)
                 .single().execute().value
             slug = row.slug
-        } else {
-            await deleteOwnDrafts(userID: userID)
         }
+        // ponytail: pending drafts of a deleted staff account stay with the restaurant (like its dishes). Removing
+        // them here would lose them when the server then refuses; the web service would have to do it.
 
         var http = URLRequest(url: accountDeletionURL)
         http.httpMethod = "POST"
@@ -189,23 +196,6 @@ public struct SupabaseNetworking: ATFNetworking {
         }
         // The account (staff) or this restaurant (owner) is gone: forget the session on this device, like the web.
         try? await client.auth.signOut(scope: .local)
-    }
-
-    /// Staff: the web service anonymises the account but leaves its pending drafts. Remove them through the API first
-    /// so their photo files go too. Skipped for an owner anywhere: the server refuses that account on this path.
-    private func deleteOwnDrafts(userID: UUID) async {
-        struct RoleRow: Decodable, Sendable { let role: String }
-        let roles: [RoleRow] = (try? await client
-            .from("admin_users").select("role").eq("user_id", value: userID.uuidString).execute().value) ?? []
-        guard !roles.isEmpty, !roles.contains(where: { $0.role == "owner" }) else { return }
-        struct DraftRow: Decodable, Sendable { let id: UUID; let storage_path: String; let public_url: String? }
-        let rows: [DraftRow] = (try? await client
-            .from("dish_photo_drafts").select("id, storage_path, public_url")
-            .eq("created_by", value: userID.uuidString)
-            .execute().value) ?? []
-        // Only id and storagePath matter for deletion: a draft without a URL still has a file to remove.
-        let drafts = rows.map { Draft(id: $0.id, photoURL: URL(string: $0.public_url ?? "") ?? URL(fileURLWithPath: "/"), storagePath: $0.storage_path) }
-        try? await deleteDrafts(drafts)
     }
 
     // MARK: - Minimum version

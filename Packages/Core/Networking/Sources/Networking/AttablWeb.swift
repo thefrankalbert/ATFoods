@@ -9,8 +9,6 @@ public enum AttablWeb {
     public static let legal = URL(string: "https://attabl.com/legal")!
     public static let privacy = URL(string: "https://attabl.com/privacy")!
     public static let supportEmail = "support@attabl.com"
-    /// Account deletion service shared with the dashboard (Bearer access token, JSON body).
-    public static let accountDeletionAPI = URL(string: "https://attabl.com/api/mobile/account-deletion")!
 
     public static func mail(subject: String, body: String = "") -> URL {
         var c = URLComponents()
