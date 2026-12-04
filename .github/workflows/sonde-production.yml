@@ -21,6 +21,8 @@ jobs:
       KEY: sb_publishable_fQdI_8_7tppUUK0wiiIspQ_fj1M7Iux
     steps:
       - name: Auth health
-        run: curl -fsS --max-time 30 -H "apikey: $KEY" "$BASE/auth/v1/health"
+        run: |
+          curl -fsS --max-time 30 -H "apikey: $KEY" "$BASE/auth/v1/health"
       - name: App config table (mobile_app_config, delivered by the web team)
-        run: curl -fsS --max-time 30 -H "apikey: $KEY" "$BASE/rest/v1/mobile_app_config?select=platform"
+        run: |
+          curl -fsS --max-time 30 -H "apikey: $KEY" "$BASE/rest/v1/mobile_app_config?select=platform"

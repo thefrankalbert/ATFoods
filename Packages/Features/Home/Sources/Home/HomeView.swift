@@ -185,6 +185,7 @@ public struct HomeView: View {
                             .contentShape(Rectangle())
                     }
                     .padding(.trailing, -12)   // the target grows, the capsule keeps its look
+                    .padding(.vertical, -2)   // 44 pt target inside a 40 pt capsule: no height jump when typing
                     .buttonStyle(.plain)
                     .accessibilityLabel("Effacer la recherche")
                 }

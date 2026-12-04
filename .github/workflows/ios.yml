@@ -46,7 +46,7 @@ jobs:
       LC_ALL: en_US.UTF-8
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - name: SwiftLint (strict: warnings fail, custom rules forbid raw colors and fixed font sizes)
+      - name: "SwiftLint (strict, custom rules forbid raw colors and fixed font sizes)"
         run: |
           command -v swiftlint >/dev/null || brew install swiftlint
           swiftlint lint --strict --quiet
@@ -114,9 +114,15 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild build -workspace ATFood.xcworkspace -scheme ATFood -configuration Debug \
-            -destination "id=$SIM" -quiet
+            -destination "id=$SIM" -onlyUsePackageVersionsFromResolvedFile -quiet
           CI=1 xcodebuild build -workspace ATFood.xcworkspace -scheme ATFood -configuration Release \
-            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO -quiet
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO -onlyUsePackageVersionsFromResolvedFile -quiet
+
+      - name: UI smoke tests (mock backend)
+        run: |
+          set -o pipefail
+          xcodebuild test -workspace ATFood.xcworkspace -scheme ATFood -destination "id=$SIM" \
+            -only-testing:ATFoodUITests/SmokeTest -onlyUsePackageVersionsFromResolvedFile -quiet
 
   ui:
     name: UI tests (mock backend)
@@ -145,11 +151,10 @@ jobs:
             | jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name == "iPhone 17 Pro")] | first | .udid')
           echo "SIM=$UDID" >> "$GITHUB_ENV"
 
-      - name: UI tests (smoke, gestures, screens, photo then new dish then save)
+      - name: UI tests (gestures, screens, photo then new dish then save)
         run: |
           set -o pipefail
           xcodebuild test -workspace ATFood.xcworkspace -scheme ATFood -destination "id=$SIM" \
-            -only-testing:ATFoodUITests/SmokeTest \
             -only-testing:ATFoodUITests/GestureSafetyTest \
             -only-testing:ATFoodUITests/ScreensTest \
-            -only-testing:ATFoodUITests/CoreFlowTest -quiet
+            -only-testing:ATFoodUITests/CoreFlowTest -onlyUsePackageVersionsFromResolvedFile -quiet

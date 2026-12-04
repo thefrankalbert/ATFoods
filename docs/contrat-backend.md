@@ -9,10 +9,10 @@ Clé utilisée par l'app : clé publique (publishable, `anon`). Tout passe par l
 | Table | Lecture (colonnes) | Écriture | Pourquoi |
 |---|---|---|---|
 | `admin_users` | `role`, `is_active`, `full_name`, `tenants(id, name, city, logo_url, subscription_plan, subscription_status, is_active, currency, at_food_enabled)` filtré par `user_id` | aucune | Établissements accessibles et rôle de la personne connectée |
-| `menu_items` | `id, name, price, description, image_url, is_available, is_featured, category_id, name_en, description_en, allergens, calories, images, created_at, categories(name)` ; `deleted_at is null` ; `tenant_id` | insert (`DishFields` : nom, prix, description, `category_id`, `tenant_id`, `name_en`, `description_en`, `allergens`, `calories`), update (champs modifiés, `is_available`, `image_url`, `images`, `image_uploaded_at`, `image_uploaded_by`), pas de suppression dure | Plats du menu |
-| `categories` | `id, name, menu_id`, `display_order` | insert (nom, `menu_id`, `display_order`) | Catégories d'un menu |
+| `menu_items` | `id, name, price, description, image_url, is_available, is_featured, category_id, name_en, description_en, allergens, calories, images, created_at, categories(name)` ; `deleted_at is null` ; `tenant_id` | insert (`DishFields` : `id`, `tenant_id`, nom, prix, description, `category_id`, `name_en`, `description_en`, `allergens`, `calories`, `is_available`, `is_featured`), update (champs modifiés, `is_available`, `image_url`, `images`, `image_source`, `image_uploaded_at`, `image_uploaded_by`), pas de suppression dure | Plats du menu |
+| `categories` | `id, name, menu_id`, `display_order` ; filtre `tenant_id` et `is_active = true` (la RLS exige `true`, pas NULL) | insert (nom, `menu_id`, `display_order`, `tenant_id`) | Catégories d'un menu |
 | `menus` | `id, name, parent_menu_id, display_order, is_transversal_menu` | aucune | Menus (et menus transversaux) d'un établissement |
-| `dish_photo_drafts` | `id, storage_path, public_url, created_at` | insert, delete | Brouillons de photos prises avant de créer le plat |
+| `dish_photo_drafts` | `id, storage_path, public_url, created_at` ; filtre `tenant_id`, `created_by`, `status` | insert (`tenant_id`, `created_by`, `status`, `storage_path`, `public_url`), delete | Brouillons de photos prises avant de créer le plat |
 
 ## Fonctions RPC
 

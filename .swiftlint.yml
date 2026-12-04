@@ -47,7 +47,7 @@ custom_rules:
     excluded: ".*/DesignSystem/.*"
   no_raw_white_black:
     name: "Raw .white / .black"
-    regex: '(?<![\w])(Color)?\.(white|black)\b'
+    regex: '\b(?:UI)?Color\.(white|black)\b|(?<![\w)\]])\.(white|black)\b|\bColor\(white:'
     message: "Use Color.atfField / atfText1 or, over camera and photos, Color.atfOnMedia / Color.atfMedia."
     severity: error
     excluded:
@@ -57,7 +57,7 @@ custom_rules:
       - "UITests/.*"
   no_fixed_system_font_size:
     name: ".font(.system(size:) outside DesignSystem"
-    regex: '\.font\(\.system\(size:'
+    regex: '\bsystem\(\s*size:'
     message: "Use a Dynamic Type style (.body, .title3...) or @ScaledMetric; fixed sizes ignore the user's text size."
     severity: error
     excluded:
