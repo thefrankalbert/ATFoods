@@ -1,5 +1,6 @@
 import Testing
 import Networking
+import Models
 @testable import ATFAuth
 
 @MainActor @Test func wrongCredentialsShowFriendlyMessage() async {
@@ -26,4 +27,106 @@ import Networking
     #expect(store.currentUser != nil)
     #expect(!store.restaurants.isEmpty)
     #expect(store.pending == nil)
+}
+
+// MARK: - Second factor
+
+@MainActor @Test func secondFactorIsAskedBeforeRestaurantsLoad() async {
+    let networking = MockNetworking(requiresSecondFactor: true)
+    let store = AuthStore()
+    store.email = "chef@resto.cm"
+    store.password = "secret"
+    await store.signIn(networking: networking)
+    #expect(store.awaitingSecondFactor)
+    #expect(store.currentUser == nil)
+    #expect(store.restaurants.isEmpty)
+
+    store.secondFactorCode = "000000"
+    await store.verifySecondFactor(networking: networking)
+    #expect(store.currentUser == nil)
+    #expect(store.error?.hasPrefix("Code incorrect") == true)
+    #expect(store.awaitingSecondFactor)
+
+    store.secondFactorCode = MockNetworking.validSecondFactorCode
+    await store.verifySecondFactor(networking: networking)
+    #expect(!store.awaitingSecondFactor)
+    #expect(store.currentUser != nil)
+    #expect(!store.restaurants.isEmpty)
+}
+
+@MainActor @Test func cancellingSecondFactorReturnsToSignIn() async {
+    let networking = MockNetworking(requiresSecondFactor: true)
+    let store = AuthStore()
+    await store.signInWithGoogle(networking: networking)
+    #expect(store.awaitingSecondFactor)
+    await store.cancelSecondFactor(networking: networking)
+    #expect(!store.awaitingSecondFactor)
+    #expect(store.currentUser == nil)
+}
+
+/// Sign in with Apple (switched on later): a new account with no restaurant lands on the picker's empty state,
+/// which explains the situation and offers sign-out and deletion. No dead screen.
+@MainActor @Test func appleAccountWithoutRestaurantIsSignedInWithEmptyList() async {
+    let store = AuthStore()
+    await store.signInWithApple(idToken: "token", nonce: "nonce", networking: MockNetworking(restaurants: []))
+    #expect(store.currentUser != nil)
+    #expect(store.restaurants.isEmpty)
+    #expect(store.restaurantsError == nil)
+    #expect(store.error == nil)
+}
+
+// MARK: - Account deletion
+
+@MainActor @Test func ownerDeletionNeedsRestaurantNameAndPassword() async {
+    let owner = Restaurant.mocks[0]
+    let store = AccountDeletionStore(restaurant: owner)
+    await store.load(networking: MockNetworking())
+    #expect(store.kind == .owner)
+    #expect(store.method == .password)
+    #expect(!store.canSubmit)
+    store.confirmation = "  " + owner.name.uppercased() + " "
+    #expect(store.isConfirmed)
+    #expect(!store.canSubmit)   // password missing
+    store.password = "secret"
+    #expect(store.canSubmit)
+    await store.submit(networking: MockNetworking())
+    #expect(store.deleted)
+    #expect(store.error == nil)
+}
+
+@MainActor @Test func staffAndNoRestaurantTypeTheWord() async {
+    let staff = AccountDeletionStore(restaurant: Restaurant.mocks[1])
+    #expect(staff.kind == .staff)
+    #expect(staff.expected == "SUPPRIMER")
+    let noRestaurant = AccountDeletionStore(restaurant: nil)
+    #expect(noRestaurant.kind == .staff)
+    noRestaurant.confirmation = "supprimer"
+    await noRestaurant.load(networking: MockNetworking(reauthentication: .google))
+    #expect(noRestaurant.canSubmit)   // Google: no password field
+    await noRestaurant.submit(networking: MockNetworking(reauthentication: .google))
+    #expect(noRestaurant.deleted)
+}
+
+@MainActor @Test func deletionAsksTheSecondFactorAfterReauthentication() async {
+    let networking = MockNetworking(requiresSecondFactor: true)
+    let store = AccountDeletionStore(restaurant: Restaurant.mocks[0])
+    await store.load(networking: networking)
+    store.confirmation = Restaurant.mocks[0].name
+    store.password = "secret"
+    await store.submit(networking: networking)
+    #expect(store.needsCode)
+    #expect(!store.deleted)
+    store.code = MockNetworking.validSecondFactorCode
+    await store.submit(networking: networking)
+    #expect(!store.needsCode)
+    #expect(store.deleted)
+}
+
+@MainActor @Test func wrongPasswordKeepsTheAccount() async {
+    let store = AccountDeletionStore(restaurant: Restaurant.mocks[0])
+    await store.load(networking: MockNetworking())
+    store.confirmation = Restaurant.mocks[0].name
+    await store.submit(networking: MockNetworking())   // empty password: the button is disabled, the server refuses too
+    #expect(!store.deleted)
+    #expect(store.error == "Email ou mot de passe incorrect.")
 }

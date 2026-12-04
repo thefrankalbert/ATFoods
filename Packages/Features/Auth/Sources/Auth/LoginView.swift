@@ -46,70 +46,15 @@ public struct LoginView: View {
 
                 Spacer().frame(height: 48)
 
-                VStack(spacing: 16) {
-                    ATFTextField("Adresse e-mail", text: $store.email,
-                                 placeholder: "vous@restaurant.com",
-                                 rightIcon: .user)
-                        .keyboardType(.emailAddress)
-                        .textContentType(.username)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-
-                    ATFTextField("Mot de passe", text: $store.password,
-                                 placeholder: "••••••••",
-                                 secure: true)
-                        .textContentType(.password)
-                        .submitLabel(.go)
-                        .onSubmit(signIn)
-
-                    if let error = store.error {
-                        Label(error, systemImage: "exclamationmark.triangle.fill")
-                            .font(.atfCaption)
-                            .foregroundStyle(Color.atfDanger)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-
-                    HStack {
-                        Spacer()
-                        // The web flow handles the reset email and the new-password page.
-                        Button { openURL(AttablWeb.forgotPassword) } label: {
-                            Text("Mot de passe oublié ?")
-                                .font(.atfSubhead)
-                                .foregroundStyle(Color.atfText1)
-                                .underline()
-                                .frame(minHeight: 44)
-                                .contentShape(Rectangle())
-                        }
-                    }
-
-                    ATFButton("Se connecter", kind: .primary, fullWidth: true,
-                              loading: store.pending == .password, disabled: !store.canSubmit || store.isLoading,
-                              action: signIn)
-
-                    HStack(spacing: 12) {
-                        Rectangle().fill(Color.atfBorder).frame(height: 1)
-                        Text("ou").font(.atfCaption).foregroundStyle(Color.atfText3)
-                        Rectangle().fill(Color.atfBorder).frame(height: 1)
-                    }
-                    .accessibilityHidden(true)
-
-                    ATFButton("Continuer avec Google", kind: .outline, fullWidth: true,
-                              loading: store.pending == .google, disabled: store.isLoading, action: signInWithGoogle)
-                        .accessibilityIdentifier("googleSignIn")
-
-                    if appleSignInEnabled {
-                        SignInWithAppleButton(.continue, onRequest: prepareApple, onCompletion: finishApple)
-                            .signInWithAppleButtonStyle(.black)
-                            .frame(height: 52)
-                            .clipShape(Capsule())
-                            .disabled(store.isLoading)
-                            .accessibilityIdentifier("appleSignIn")
-                    }
+                if store.awaitingSecondFactor {
+                    secondFactorForm
+                } else {
+                    signInForm
                 }
 
                 Spacer().frame(height: 32)
 
-                Text("Votre compte se crée depuis le tableau de bord À Table de votre restaurant.")
+                Text("Votre compte se crée depuis le tableau de bord Attabl de votre restaurant.")
                     .font(.atfCaption)
                     .foregroundStyle(Color.atfText3)
                     .multilineTextAlignment(.center)
@@ -130,6 +75,107 @@ public struct LoginView: View {
             Color.atfBg.frame(height: 0).background(Color.atfBg.ignoresSafeArea(edges: .top))
         }
         .background(Color.atfBg.ignoresSafeArea())
+    }
+
+    /// Account with an authenticator app (set up on attabl.com): the 6-digit code, after the password or Google.
+    private var secondFactorForm: some View {
+        VStack(spacing: 16) {
+            Text("Double authentification")
+                .font(.atfHeadline)
+                .foregroundStyle(Color.atfText1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text("Saisissez le code à 6 chiffres affiché par votre application d'authentification.")
+                .font(.atfSubhead)
+                .foregroundStyle(Color.atfText2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            ATFTextField("Code", text: $store.secondFactorCode, placeholder: "123456")
+                .keyboardType(.numberPad)
+                .textContentType(.oneTimeCode)
+                .accessibilityIdentifier("secondFactorCode")
+
+            if let error = store.error {
+                Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .font(.atfCaption)
+                    .foregroundStyle(Color.atfDanger)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            ATFButton("Valider", kind: .primary, fullWidth: true,
+                      loading: store.pending == .secondFactor, disabled: !store.canSubmitSecondFactor) {
+                Task {
+                    await store.verifySecondFactor(networking: networking)
+                    if store.currentUser != nil { onSuccess() }
+                }
+            }
+
+            ATFButton("Annuler", kind: .outline, fullWidth: true, disabled: store.isLoading) {
+                Task { await store.cancelSecondFactor(networking: networking) }
+            }
+        }
+    }
+
+    private var signInForm: some View {
+        VStack(spacing: 16) {
+            ATFTextField("Adresse e-mail", text: $store.email,
+                         placeholder: "vous@restaurant.com",
+                         rightIcon: .user)
+                .keyboardType(.emailAddress)
+                .textContentType(.username)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+
+            ATFTextField("Mot de passe", text: $store.password,
+                         placeholder: "••••••••",
+                         secure: true)
+                .textContentType(.password)
+                .submitLabel(.go)
+                .onSubmit(signIn)
+
+            if let error = store.error {
+                Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .font(.atfCaption)
+                    .foregroundStyle(Color.atfDanger)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            HStack {
+                Spacer()
+                // The web flow handles the reset email and the new-password page.
+                Button { openURL(AttablWeb.forgotPassword) } label: {
+                    Text("Mot de passe oublié ?")
+                        .font(.atfSubhead)
+                        .foregroundStyle(Color.atfText1)
+                        .underline()
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+            }
+
+            ATFButton("Se connecter", kind: .primary, fullWidth: true,
+                      loading: store.pending == .password, disabled: !store.canSubmit || store.isLoading,
+                      action: signIn)
+
+            HStack(spacing: 12) {
+                Rectangle().fill(Color.atfBorder).frame(height: 1)
+                Text("ou").font(.atfCaption).foregroundStyle(Color.atfText3)
+                Rectangle().fill(Color.atfBorder).frame(height: 1)
+            }
+            .accessibilityHidden(true)
+
+            ATFButton("Continuer avec Google", kind: .outline, fullWidth: true,
+                      loading: store.pending == .google, disabled: store.isLoading, action: signInWithGoogle)
+                .accessibilityIdentifier("googleSignIn")
+
+            if appleSignInEnabled {
+                SignInWithAppleButton(.continue, onRequest: prepareApple, onCompletion: finishApple)
+                    .signInWithAppleButtonStyle(.black)
+                    .frame(height: 52)
+                    .clipShape(Capsule())
+                    .disabled(store.isLoading)
+                    .accessibilityIdentifier("appleSignIn")
+            }
+        }
     }
 
     private func signIn() {

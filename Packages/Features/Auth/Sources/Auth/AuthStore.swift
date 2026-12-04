@@ -7,7 +7,10 @@ import Networking
 public final class AuthStore {
     public var email = ""
     public var password = ""
-    public enum SignInMethod: Sendable { case password, google, apple }
+    public enum SignInMethod: Sendable { case password, google, apple, secondFactor }
+    /// Signed in with the first factor; the authenticator app code is asked before anything is loaded.
+    public var awaitingSecondFactor = false
+    public var secondFactorCode = ""
     /// Sign-in in progress, and which button started it (that one shows the spinner, the others wait).
     public var pending: SignInMethod?
     public var isLoading: Bool { pending != nil }
@@ -54,6 +57,48 @@ public final class AuthStore {
             self.error = UserMessage.from(error)
             return
         }
+        // Second factor on the account (set up on the web): the database grants nothing before it is checked.
+        do {
+            if try await networking.needsSecondFactor() {
+                secondFactorCode = ""
+                awaitingSecondFactor = true
+                return
+            }
+        } catch {
+            try? await networking.signOut()
+            self.error = UserMessage.from(error)
+            return
+        }
+        await finishSignIn(user, networking: networking)
+    }
+
+    public var canSubmitSecondFactor: Bool { secondFactorCode.filter(\.isNumber).count == 6 && pending == nil }
+
+    public func verifySecondFactor(networking: any ATFNetworking) async {
+        guard awaitingSecondFactor, canSubmitSecondFactor else { return }
+        pending = .secondFactor
+        defer { pending = nil }
+        error = nil
+        do {
+            let user = try await networking.verifySecondFactor(code: secondFactorCode)
+            awaitingSecondFactor = false
+            secondFactorCode = ""
+            await finishSignIn(user, networking: networking)
+        } catch {
+            secondFactorCode = ""
+            self.error = UserMessage.from(error)
+        }
+    }
+
+    /// Back to the sign-in form: the half-open session (first factor only) is dropped.
+    public func cancelSecondFactor(networking: any ATFNetworking) async {
+        awaitingSecondFactor = false
+        secondFactorCode = ""
+        error = nil
+        try? await networking.signOut()
+    }
+
+    private func finishSignIn(_ user: AppUser, networking: any ATFNetworking) async {
         // currentUser only set once restaurants loaded: a failure stays visible on the login screen.
         do {
             restaurants = try await networking.fetchRestaurants(userID: user.id)

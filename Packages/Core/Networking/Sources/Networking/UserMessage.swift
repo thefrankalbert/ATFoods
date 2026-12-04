@@ -14,6 +14,10 @@ public enum UserMessage {
         if let auth = error as? AuthError {
             switch auth.errorCode {
             case .invalidCredentials: return "Email ou mot de passe incorrect."
+            case .mfaVerificationFailed, .mfaVerificationRejected:
+                return "Code incorrect. Vérifiez le code affiché par votre application d'authentification."
+            case .mfaChallengeExpired: return "Code expiré. Saisissez le nouveau code affiché."
+            case .mfaFactorNotFound: return "Double authentification introuvable. Vérifiez vos réglages sur attabl.com."
             case .sessionNotFound, .sessionExpired, .refreshTokenNotFound:
                 return "Votre session a expiré. Reconnectez-vous."
             default: return "Connexion impossible. Réessayez."

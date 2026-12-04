@@ -67,8 +67,14 @@ struct RootView: View {
         #if DEBUG
         if Env.isUITesting { return MockNetworking() }   // mock is not compiled in Release
         #endif
-        return SupabaseNetworking(url: Env.supabaseURL, anonKey: Env.supabaseAnonKey)
+        return SupabaseNetworking(url: Env.supabaseURL, anonKey: Env.supabaseAnonKey,
+                                  accountDeletionURL: Env.accountDeletionURL)
     }()
+    @Environment(\.scenePhase) private var scenePhase
+    /// Set when this version is older than the minimum in mobile_app_config: blocks the whole app.
+    @State private var requiredUpdate: AppVersionRequirement?
+    /// Deletion sheet, opened from the profile or from the empty restaurant picker.
+    @State private var deletion: AccountDeletionStore?
 
     @State private var authStore = AuthStore()
     // AppNavigator is a class: mutations from captured closures always reach the same instance
@@ -106,9 +112,28 @@ struct RootView: View {
                     .zIndex(100)
                     .onTapGesture { self.toast = nil }
             }
+
+            if let requiredUpdate {
+                UpdateRequiredView(storeURL: requiredUpdate.storeURL).zIndex(200)
+            }
+
+            // App switcher and Control Center: the snapshot shows the wordmark, not the account or the menu.
+            if scenePhase != .active {
+                ATFWordmark(size: 28)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.atfBg.ignoresSafeArea())
+                    .zIndex(300)
+                    .accessibilityHidden(true)
+            }
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: toast != nil)
         .task { await restoreSession() }
+        .task { await checkMinimumVersion() }
+        .sheet(isPresented: deletionShown) {
+            if let deletion {
+                AccountDeletionView(store: deletion, networking: networking) { accountDeleted(deletion) }
+            }
+        }
         // Session revoked elsewhere (password changed on the web, account removed): back to login.
         .task {
             for await _ in networking.signedOutEvents() where authStore.currentUser != nil { clearSession() }
@@ -185,8 +210,46 @@ struct RootView: View {
         path = []
     }
 
+    /// Network failure leaves the app usable: only an answer saying this version is too old blocks it.
+    private func checkMinimumVersion() async {
+        guard let requirement = try? await networking.appVersionRequirement(),
+              let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+              requirement.blocks(current: current) else { return }
+        requiredUpdate = requirement
+    }
+
+    // MARK: - Account deletion
+
+    private func openDeletion(restaurant: Restaurant?) {
+        deletion = AccountDeletionStore(restaurant: restaurant)
+    }
+
+    private var deletionShown: Binding<Bool> {
+        Binding(get: { deletion != nil }, set: { if !$0 { deletionClosed() } })
+    }
+
+    /// Sheet closed without deleting.
+    private func deletionClosed() {
+        guard let store = deletion else { return }
+        deletion = nil
+        // Signed in again but the authenticator code was never given: that session has no rights left. Start over.
+        if store.needsCode, !store.deleted {
+            Task {
+                try? await networking.signOut()
+                clearSession()
+            }
+        }
+    }
+
+    private func accountDeleted(_ store: AccountDeletionStore) {
+        deletion = nil
+        clearSession()   // the networking layer has already signed out on this device
+        showToast(store.kind == .owner ? "Restaurant fermé, abonnement arrêté." : "Compte supprimé.")
+    }
+
     /// Clears local state; the network sign-out is done by the caller (ProfileStore shows its spinner).
     private func clearSession() {
+        deletion = nil
         authStore.currentUser = nil
         authStore.selectedRestaurant = nil
         authStore.restaurants = []
@@ -226,7 +289,10 @@ struct RootView: View {
                     }
                 },
                 // Opened from Home or the profile: allow going back without switching.
-                canGoBack: path.contains(.restaurantPicker)
+                canGoBack: path.contains(.restaurantPicker),
+                // No restaurant, so no profile: deletion is offered on the empty list itself.
+                onDeleteAccount: authStore.restaurants.isEmpty && authStore.restaurantsError == nil
+                    ? { openDeletion(restaurant: nil) } : nil
             )
 
         case .home:
@@ -397,6 +463,7 @@ struct RootView: View {
                     onSwitchRestaurant: authStore.restaurants.count > 1 ? {
                         path.append(.restaurantPicker)
                     } : nil,
+                    onDeleteAccount: { openDeletion(restaurant: store.restaurant) },
                     onSignOut: { clearSession() }
                 )
             }

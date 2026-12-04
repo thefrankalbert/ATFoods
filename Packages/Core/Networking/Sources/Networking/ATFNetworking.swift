@@ -4,7 +4,7 @@ import Models
 public protocol ATFNetworking: Sendable {
     // Auth
     func signIn(email: String, password: String) async throws -> AppUser
-    /// Google in the system sign-in sheet: the same Google account as on the À Table dashboard.
+    /// Google in the system sign-in sheet: the same Google account as on the Attabl dashboard.
     /// nil = the user closed the sheet.
     func signInWithGoogle() async throws -> AppUser?
     /// Identity token from Sign in with Apple. `nonce` is the raw value whose SHA-256 went into the Apple request.
@@ -12,11 +12,22 @@ public protocol ATFNetworking: Sendable {
     /// Session saved in the keychain by a previous launch, refreshed if needed. nil = must log in.
     func restoreSession() async -> AppUser?
     func signOut() async throws
-    /// Deletes the signed-in account (server-side checks). Signs out locally on success.
-    func deleteAccount() async throws -> AccountDeletionResult
-    /// Owner whose account cannot be removed at once (the restaurant goes with it): records a deletion request,
-    /// processed within 30 days. Calling it again keeps the same request.
-    func requestAccountDeletion() async throws
+    /// True when the account has a verified second factor that this session has not passed yet (aal1, needs aal2).
+    func needsSecondFactor() async throws -> Bool
+    /// Checks the 6-digit code of the account's authenticator app (TOTP) and raises the session to aal2.
+    /// Returns the user again: names read before the code was checked come back empty (database rules need aal2).
+    func verifySecondFactor(code: String) async throws -> AppUser
+    /// How the signed-in account proves who it is again before a sensitive action.
+    func reauthenticationMethod() async -> ReauthenticationMethod
+    /// Fresh sign-in of the same account right before a sensitive action. false = the user closed the Google sheet.
+    /// Another account chosen in the sheet: signed out, throws `ReauthenticationError.otherAccount`.
+    func reauthenticate(_ proof: ReauthenticationProof) async throws -> Bool
+    /// Deletes the account through the web service (attabl.com), the same path as the dashboard. Owner: closes this
+    /// restaurant (Stripe subscription stopped server-side). Staff: removes the account everywhere.
+    /// Signs out locally on success.
+    func deleteAccount(_ request: AccountDeletionRequest) async throws
+    /// Oldest app version still allowed (table mobile_app_config). nil = no row.
+    func appVersionRequirement() async throws -> AppVersionRequirement?
     /// Fires when the session ends outside the app's own sign-out (revoked, password changed on the web).
     func signedOutEvents() -> AsyncStream<Void>
 
@@ -51,14 +62,106 @@ public extension ATFNetworking {
     func signedOutEvents() -> AsyncStream<Void> { AsyncStream { $0.finish() } }
 }
 
-public enum AccountDeletionResult: Equatable, Sendable {
-    case deleted
-    /// Deletion request recorded (owner): account and restaurant are removed within 30 days.
-    case requested
-    /// Sole owner of this restaurant: it must be handed over or closed first.
-    case soleOwner(restaurant: String)
-    /// Owner of the restaurant group the web signup creates for every new owner: closing it goes through support.
-    case groupOwner
-    /// Platform operator (À Table team account): handled by support.
-    case needsSupport
+public enum ReauthenticationMethod: Equatable, Sendable {
+    case password
+    case google
+    case apple
+}
+
+public enum ReauthenticationProof: Sendable {
+    case password(String)
+    case google
+    /// Identity token from Sign in with Apple and the raw nonce hashed into its request.
+    case apple(idToken: String, nonce: String)
+}
+
+public enum ReauthenticationError: UserFacingError, Equatable {
+    case otherAccount
+
+    public var errorDescription: String? {
+        "Ce n'est pas le même compte. Vous avez été déconnecté : reconnectez-vous avec le compte à supprimer."
+    }
+}
+
+public enum SecondFactorError: UserFacingError, Equatable {
+    /// Verified factor of another kind (phone): the app only reads authenticator app codes.
+    case unsupported
+
+    public var errorDescription: String? {
+        "Ce compte utilise une double authentification que l'app ne gère pas. Utilisez une application d'authentification, réglée sur attabl.com."
+    }
+}
+
+public struct AccountDeletionRequest: Equatable, Sendable {
+    public enum Kind: String, Sendable { case owner, staff }
+    public let kind: Kind
+    /// Restaurant to close (owner only).
+    public let restaurantID: UUID?
+    /// Typed by the user: the restaurant name (owner) or the word SUPPRIMER (staff). Checked again by the server.
+    public let confirmation: String
+
+    public init(kind: Kind, restaurantID: UUID?, confirmation: String) {
+        self.kind = kind
+        self.restaurantID = restaurantID
+        self.confirmation = confirmation
+    }
+
+    /// Same comparison as the web (DeleteAccountSection): trimmed, inner spaces collapsed, case ignored.
+    public static func normalize(_ value: String) -> String {
+        value.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
+    }
+}
+
+/// Error codes of POST /api/mobile/account-deletion, in French for the user.
+public enum AccountDeletionError: String, UserFacingError, Equatable {
+    case rateLimited, invalid, mismatch, forbidden, ownerMustClose, failed
+
+    public var errorDescription: String? {
+        switch self {
+        case .rateLimited: "Trop d'essais. Réessayez dans une heure."
+        case .invalid: "Tapez la confirmation demandée."
+        case .mismatch: "Ce que vous avez tapé ne correspond pas. Vérifiez et réessayez."
+        case .forbidden: "Ce compte ne peut pas être supprimé depuis l'app. Contactez le support."
+        case .ownerMustClose: "Vous êtes propriétaire d'un restaurant ouvert. Ouvrez ce restaurant dans l'app, puis supprimez votre compte depuis son profil : le restaurant sera fermé."
+        case .failed: "Ça n'a pas marché. Réessayez dans un instant."
+        }
+    }
+
+    /// Reads the server answer. Unknown or missing code (endpoint not deployed, proxy page): by HTTP status.
+    public static func from(status: Int, body: Data) -> AccountDeletionError {
+        struct Body: Decodable { let error: String? }
+        if let code = (try? JSONDecoder().decode(Body.self, from: body))?.error, let known = Self(rawValue: code) {
+            return known
+        }
+        switch status {
+        case 401, 403: return .forbidden
+        case 429: return .rateLimited
+        default: return .failed
+        }
+    }
+}
+
+public struct AppVersionRequirement: Equatable, Sendable {
+    public let minVersion: String
+    public let storeURL: URL?
+
+    public init(minVersion: String, storeURL: URL?) {
+        self.minVersion = minVersion
+        self.storeURL = storeURL
+    }
+
+    /// true when `current` (CFBundleShortVersionString) is older than `minVersion`. Numeric parts, missing ones are 0:
+    /// "1.2" == "1.2.0" < "1.10". An unreadable version never blocks.
+    public func blocks(current: String) -> Bool {
+        func parts(_ v: String) -> [Int]? {
+            let p = v.trimmingCharacters(in: .whitespaces).split(separator: ".", omittingEmptySubsequences: false).map { Int($0) }
+            return p.isEmpty || p.contains(nil) ? nil : p.compactMap { $0 }
+        }
+        guard let min = parts(minVersion), let cur = parts(current) else { return false }
+        for i in 0..<max(min.count, cur.count) {
+            let a = i < cur.count ? cur[i] : 0, b = i < min.count ? min[i] : 0
+            if a != b { return a < b }
+        }
+        return false
+    }
 }

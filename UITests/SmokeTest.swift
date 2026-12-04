@@ -112,7 +112,7 @@ final class SmokeTest: XCTestCase {
         XCTAssertTrue(app.buttons["Se connecter"].waitForExistence(timeout: 5), "Sign out did not return to login")
     }
 
-    func testAccountDeletionExplainsSoleOwnerRefusal() throws {
+    func testOwnerAccountDeletionNeedsNameAndPassword() throws {
         navigateToHome()
         app.buttons["profileButton"].tap()
         let row = app.buttons["deleteAccountRow"]
@@ -120,15 +120,18 @@ final class SmokeTest: XCTestCase {
         for _ in 0..<5 where !row.waitForExistence(timeout: 1) { app.swipeUp() }
         XCTAssertTrue(row.waitForExistence(timeout: 4), "Delete account row missing")
         row.tap()
-        let confirm = app.buttons.matching(
-            NSPredicate(format: "label == 'Supprimer mon compte' AND identifier != 'deleteAccountRow'")).firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: 3), "Deletion confirmation missing")
-        confirm.tap()
-        // Mock answers "sole owner of Chez Flora": the owner can still start the deletion in the app (Apple 5.1.1(v)).
-        XCTAssertTrue(app.alerts["Supprimer aussi l'établissement ?"].waitForExistence(timeout: 5), "Owner case not explained")
-        app.alerts.buttons["Demander la suppression"].tap()
-        XCTAssertTrue(app.alerts["Demande enregistrée"].waitForExistence(timeout: 5), "Deletion request not confirmed")
-        app.alerts.buttons["OK"].tap()
+        // Owner of Chez Flora (mock): types the restaurant name, signs in again, then the restaurant closes (Apple 5.1.1(v)).
+        let submit = app.buttons["deletionSubmit"]
+        XCTAssertTrue(submit.waitForExistence(timeout: 4), "Deletion sheet missing")
+        XCTAssertFalse(submit.isEnabled, "Deletion possible without confirmation")
+        let confirmation = app.textFields["deletionConfirmation"]
+        confirmation.tap(); confirmation.typeText("Chez Flora")
+        let password = app.secureTextFields["deletionPassword"]
+        XCTAssertTrue(password.waitForExistence(timeout: 3), "Re-authentication missing")
+        password.tap(); password.typeText("secret")
+        XCTAssertTrue(submit.isEnabled)
+        submit.tap()
+        XCTAssertTrue(app.buttons["Se connecter"].waitForExistence(timeout: 8), "Deleted account not signed out")
     }
 
     func testDishCardEditsPrice() throws {

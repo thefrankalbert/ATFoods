@@ -127,7 +127,8 @@ final class LiveJourney: XCTestCase {
         app.buttons["profileButton"].tap(); pause()
         app.swipeUp(); pause()
         app.buttons["deleteAccountRow"].tap(); pause()
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap(); pause()   // dismiss, nothing deleted
+        XCTAssertTrue(app.buttons["Annuler"].waitForExistence(timeout: 5))
+        app.buttons["Annuler"].tap(); pause()   // nothing deleted
         app.buttons["Se déconnecter"].tap()
         XCTAssertTrue(app.buttons["Se connecter"].waitForExistence(timeout: 10), "Sign-out failed")
         pause(); shot("signed_out")
