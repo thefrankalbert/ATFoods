@@ -75,6 +75,8 @@ struct RootView: View {
     @State private var requiredUpdate: AppVersionRequirement?
     /// Deletion sheet, opened from the profile or from the empty restaurant picker.
     @State private var deletion: AccountDeletionStore?
+    /// Sign-out event received while the deletion sheet was open (revoked elsewhere, or the sheet's own sign-out).
+    @State private var sessionRevokedDuringDeletion = false
 
     @State private var authStore = AuthStore()
     // AppNavigator is a class: mutations from captured closures always reach the same instance
@@ -130,10 +132,11 @@ struct RootView: View {
             }
         }
         // Session revoked elsewhere (password changed on the web, account removed): back to login.
-        // While the deletion sheet is open, the sheet's own sign-outs are handled when it closes (deletionClosed).
+        // While the deletion sheet is open the event is kept, never dropped, and applied when the sheet closes
+        // (deletionClosed / accountDeleted): the sheet keeps showing its own result first.
         .task {
-            for await _ in networking.signedOutEvents() where authStore.currentUser != nil && deletion == nil {
-                clearSession()
+            for await _ in networking.signedOutEvents() where authStore.currentUser != nil {
+                if deletion != nil { sessionRevokedDuringDeletion = true } else { clearSession() }
             }
         }
         // Native back button and back swipe change `path` without calling us: clean up here, once.
@@ -230,9 +233,9 @@ struct RootView: View {
     private func deletionClosed() {
         guard let store = deletion else { return }
         deletion = nil
-        // Signed in again but the authenticator code was never given (no rights left), or another account was picked
-        // in the Google / Apple sheet (already signed out): start over from login.
-        if (store.needsCode || store.sessionEnded), !store.deleted {
+        // Session revoked while the sheet was open, code never given after signing in again, or another account
+        // picked in the Google / Apple sheet: start over from login.
+        if store.signsOutWhenClosed(sessionRevoked: sessionRevokedDuringDeletion) {
             Task {
                 try? await networking.signOut()
                 clearSession()
@@ -249,6 +252,7 @@ struct RootView: View {
     /// Clears local state; the network sign-out is done by the caller (ProfileStore shows its spinner).
     private func clearSession() {
         deletion = nil
+        sessionRevokedDuringDeletion = false
         authStore.currentUser = nil
         authStore.selectedRestaurant = nil
         authStore.restaurants = []

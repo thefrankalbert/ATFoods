@@ -51,6 +51,12 @@ import Networking
         }
     }
 
+    /// Closing the sheet without deleting must sign out when the session ended while it was open (`sessionRevoked`:
+    /// a sign-out event arrived), lost its second factor, or now belongs to another account.
+    public func signsOutWhenClosed(sessionRevoked: Bool) -> Bool {
+        !deleted && (sessionRevoked || needsCode || sessionEnded)
+    }
+
     public func load(networking: any ATFNetworking) async {
         method = await networking.reauthenticationMethod()
     }

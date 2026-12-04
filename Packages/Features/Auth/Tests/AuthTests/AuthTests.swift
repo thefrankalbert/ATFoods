@@ -122,6 +122,26 @@ import Models
     #expect(store.deleted)
 }
 
+@MainActor @Test func closingTheSheetSignsOutWhenTheSessionEnded() async {
+    let store = AccountDeletionStore(restaurant: Restaurant.mocks[0])
+    await store.load(networking: MockNetworking())
+    #expect(!store.signsOutWhenClosed(sessionRevoked: false))   // plain cancel keeps the session
+    #expect(store.signsOutWhenClosed(sessionRevoked: true))     // revoked elsewhere while the sheet was open
+
+    let mfa = MockNetworking(requiresSecondFactor: true)
+    let halfOpen = AccountDeletionStore(restaurant: Restaurant.mocks[0])
+    await halfOpen.load(networking: mfa)
+    halfOpen.confirmation = Restaurant.mocks[0].name
+    halfOpen.password = "x"
+    await halfOpen.submit(networking: mfa)
+    #expect(halfOpen.signsOutWhenClosed(sessionRevoked: false))   // signed in again, code never given
+
+    halfOpen.code = MockNetworking.validSecondFactorCode
+    await halfOpen.submit(networking: mfa)
+    #expect(halfOpen.deleted)
+    #expect(!halfOpen.signsOutWhenClosed(sessionRevoked: true))   // deleted: accountDeleted handles it
+}
+
 @MainActor @Test func wrongPasswordKeepsTheAccount() async {
     let store = AccountDeletionStore(restaurant: Restaurant.mocks[0])
     await store.load(networking: MockNetworking())
