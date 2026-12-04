@@ -19,6 +19,7 @@ public struct DishFormView: View {
     @State private var showTranslation = false
     @FocusState private var fieldFocused: Bool
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     public init(
         store: FormStore,
@@ -150,13 +151,13 @@ public struct DishFormView: View {
     private var mainSection: some View {
         ATFSection(footer: store.priceError) {
             fieldRow("Nom du plat") {
-                TextField("Nom du plat", text: $store.name, prompt: Text("Ex. : Thiéboudienne"))
+                TextField("Nom du plat", text: $store.name, prompt: Text("Ex. : Thiéboudienne").foregroundStyle(Color.atfText3))
                     .textInputAutocapitalization(.sentences)
             }
             ATFRowDivider()
             fieldRow("Prix") {
                 HStack(spacing: 6) {
-                    TextField("Prix", text: $store.priceText, prompt: Text(store.allowsDecimals ? "12,50" : "3 800"))
+                    TextField("Prix", text: $store.priceText, prompt: Text(store.allowsDecimals ? "12,50" : "3 800").foregroundStyle(Color.atfText3))
                         .keyboardType(store.allowsDecimals ? .decimalPad : .numberPad)
                         .monospacedDigit()
                     Text(store.currencySymbol).foregroundStyle(Color.atfText2)
@@ -168,15 +169,19 @@ public struct DishFormView: View {
     }
 
     private func fieldRow<Field: View>(_ label: String, @ViewBuilder field: () -> Field) -> some View {
-        HStack(spacing: 12) {
+        // Accessibility text sizes: label stacked above the field, so name and price are not cut off by a fixed label column.
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
             Text(label)
                 .foregroundStyle(Color.atfText1)
-                .frame(width: 110, alignment: .leading)
+                .frame(width: stacked ? nil : 110, alignment: .leading)
                 .accessibilityHidden(true)
             field()
-                .multilineTextAlignment(.trailing)
+                .multilineTextAlignment(stacked ? .leading : .trailing)
                 .focused($fieldFocused)
         }
+        .padding(.vertical, stacked ? 8 : 0)
         .padding(.horizontal, 16)
         .frame(minHeight: 50)
     }
@@ -256,7 +261,7 @@ public struct DishFormView: View {
         VStack(spacing: 24) {
             ATFSection("Description") {
                 TextField("Description", text: $store.descriptionText,
-                          prompt: Text("Ingrédients, accompagnement, cuisson…"), axis: .vertical)
+                          prompt: Text("Ingrédients, accompagnement, cuisson…").foregroundStyle(Color.atfText3), axis: .vertical)
                     .lineLimit(3...6)
                     .focused($fieldFocused)
                     .padding(16)
@@ -278,7 +283,7 @@ public struct DishFormView: View {
             ATFSection(footer: store.caloriesError) {
                 fieldRow("Calories") {
                     HStack(spacing: 6) {
-                        TextField("Calories", text: $store.caloriesText, prompt: Text("Ex. : 450"))
+                        TextField("Calories", text: $store.caloriesText, prompt: Text("Ex. : 450").foregroundStyle(Color.atfText3))
                             .keyboardType(.numberPad)
                             .monospacedDigit()
                         Text("kcal").foregroundStyle(Color.atfText2)
@@ -289,11 +294,11 @@ public struct DishFormView: View {
             ATFSection {
                 DisclosureGroup(isExpanded: $showTranslation) {
                     VStack(alignment: .leading, spacing: 12) {
-                        TextField("Nom (traduction)", text: $store.nameEn, prompt: Text("Ex. : Grilled fish"))
+                        TextField("Nom (traduction)", text: $store.nameEn, prompt: Text("Ex. : Grilled fish").foregroundStyle(Color.atfText3))
                             .focused($fieldFocused)
                         Divider()
                         TextField("Description (traduction)", text: $store.descriptionEn,
-                                  prompt: Text("Affichée aux clients qui lisent le menu en anglais"), axis: .vertical)
+                                  prompt: Text("Affichée aux clients qui lisent le menu en anglais").foregroundStyle(Color.atfText3), axis: .vertical)
                             .lineLimit(2...5)
                             .focused($fieldFocused)
                     }
@@ -333,10 +338,11 @@ public struct DishFormView: View {
                             .accessibilityLabel("Retirer cette photo")
                         }
                     }
+                    let galleryBusy = store.isUpdatingGallery   // read here: the label closure is not main-actor isolated
                     PhotosPicker(selection: $pickedGalleryItem, matching: .images) {
                         ZStack {
                             RoundedRectangle(cornerRadius: 8).fill(Color.atfSurface2)
-                            if store.isUpdatingGallery {
+                            if galleryBusy {
                                 ProgressView().tint(Color.atfText2)
                             } else {
                                 Image(systemName: "plus").font(.title3.weight(.semibold)).foregroundStyle(Color.atfText1)

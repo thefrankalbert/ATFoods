@@ -8,14 +8,18 @@ public struct DraftsView: View {
     let networking: any ATFNetworking
     /// Tap on a draft: pick the dish to attach it to.
     let onSelect: (Draft) -> Void
+    /// Empty state action: go take a photo. Nil hides the button.
+    let onOpenCamera: (() -> Void)?
 
     public init(
         store: DraftsStore,
         networking: any ATFNetworking,
-        onSelect: @escaping (Draft) -> Void
+        onSelect: @escaping (Draft) -> Void,
+        onOpenCamera: (() -> Void)? = nil
     ) {
         self.store = store; self.networking = networking
         self.onSelect = onSelect
+        self.onOpenCamera = onOpenCamera
     }
 
     @State private var confirmDelete = false
@@ -133,7 +137,7 @@ public struct DraftsView: View {
         VStack(spacing: 16) {
             Spacer()
             Image(systemName: "photo.stack")
-                .font(.system(size: 52))
+                .font(.largeTitle).imageScale(.large)
                 .foregroundStyle(Color.atfText3)
             Text("Aucun brouillon")
                 .font(.atfHeadline)
@@ -142,6 +146,11 @@ public struct DraftsView: View {
                 .font(.atfBody)
                 .foregroundStyle(Color.atfText2)
                 .multilineTextAlignment(.center)
+            if let onOpenCamera {
+                ATFButton("Prendre une photo", fullWidth: true) { onOpenCamera() }
+                    .accessibilityIdentifier("draftsOpenCamera")
+                    .padding(.top, 8)
+            }
             Spacer()
         }
         .frame(maxWidth: .infinity)
@@ -196,7 +205,7 @@ private struct DraftCard: View {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.title3.weight(.semibold))
                     .symbolRenderingMode(.palette)
-                    .foregroundStyle(isSelected ? Color.atfAccentOn : Color.white, isSelected ? Color.atfAccent : Color.black.opacity(0.35))
+                    .foregroundStyle(isSelected ? Color.atfAccentOn : Color.atfOnMedia, isSelected ? Color.atfAccent : Color.atfMedia.opacity(0.35))
                     .padding(6)
             }
         }

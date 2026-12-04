@@ -13,6 +13,7 @@ let package = Package(
             path: "Sources/DesignSystem",
             swiftSettings: [
                 .swiftLanguageMode(.v6),
+                .unsafeFlags(["-warnings-as-errors"]),
             ]
         ),
         .testTarget(
@@ -21,6 +22,7 @@ let package = Package(
             path: "Tests/DesignSystemTests",
             swiftSettings: [
                 .swiftLanguageMode(.v6),
+                .unsafeFlags(["-warnings-as-errors"]),
             ]
         ),
     ]

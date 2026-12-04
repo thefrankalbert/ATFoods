@@ -49,6 +49,8 @@ let project = Project(
         base: [
             "SWIFT_STRICT_CONCURRENCY": "complete",
             "SWIFT_VERSION": "6.0",
+            // A warning is a bug: the app targets fail on any warning (packages do the same via -warnings-as-errors).
+            "SWIFT_TREAT_WARNINGS_AS_ERRORS": "YES",
             // Bump CURRENT_PROJECT_VERSION on every TestFlight / App Store upload.
             "MARKETING_VERSION": "1.0.0",
             "CURRENT_PROJECT_VERSION": "1",

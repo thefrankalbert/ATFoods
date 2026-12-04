@@ -36,6 +36,9 @@ public struct ATFTextField: View {
         self.rightIcon = rightIcon
     }
 
+    // Example text in atfText3 (4.9:1 on white) instead of the system placeholder grey (1.7:1).
+    private var promptText: Text { Text(placeholder).foregroundStyle(Color.atfText3) }
+
     public var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let label {
@@ -54,12 +57,12 @@ public struct ATFTextField: View {
                             .scrollContentBackground(.hidden)
                             .focused($isFocused)
                     } else if isSecure {
-                        SecureField(placeholder, text: $text)
+                        SecureField(text: $text, prompt: promptText) { Text(label ?? placeholder) }
                             .padding(.horizontal, 14)
                             .padding(.trailing, suffix != nil ? 56 : (rightIcon != nil ? 44 : 14))
                             .focused($isFocused)
                     } else {
-                        TextField(placeholder, text: $text)
+                        TextField(text: $text, prompt: promptText) { Text(label ?? placeholder) }
                             .padding(.horizontal, 14)
                             .padding(.trailing, suffix != nil ? 56 : (rightIcon != nil ? 44 : 14))
                             .focused($isFocused)
@@ -76,8 +79,8 @@ public struct ATFTextField: View {
                     RoundedRectangle(cornerRadius: ATFRadius.input)
                         .strokeBorder(
                             error != nil ? Color.atfDanger :
-                            isFocused ? Color.atfBorderStr :
-                            Color.atfBorder,
+                            isFocused ? Color.atfText2 :
+                            Color.atfFieldBorder,
                             lineWidth: 1
                         )
                 )

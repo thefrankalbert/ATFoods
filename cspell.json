@@ -1,0 +1,22 @@
+{
+  "version": "0.2",
+  "language": "fr,en",
+  "import": ["@cspell/dict-fr-fr/cspell-ext.json"],
+  "ignorePaths": ["node_modules", "**/.build/**", "Derived", "docs/superpowers/**", "docs/atfood-design-brief.md", "**/*.sql"],
+  "languageSettings": [
+    {
+      // Swift: only text between double quotes (what the user can read), not identifiers or comments.
+      "languageId": "swift",
+      "includeRegExpList": ["/\"[^\"\\n]*\"/g"],
+      "ignoreRegExpList": ["/\\\\\\([^)]*\\)/g"]
+    }
+  ],
+  "ignoreRegExpList": ["/https?:\\/\\/\\S+/", "/\\b[0-9a-f]{7,}\\b/i", "/`[^`\\n]*`/g"],
+  "words": [
+    "Atfood", "Attabl", "Supabase", "Tuist", "Sentry", "SwiftUI", "SwiftLint", "TestFlight", "Mantis",
+    "Thieboudienne", "Thiéboudienne", "Mafé", "Koki", "Ndolé", "bissap", "FCFA", "Dependabot", "OSV", "RLS", "RPC",
+    "xcodebuild", "xcresult", "Keychain", "Chez", "Flora", "Maquis", "cspell", "pnpm", "mise", "dSYM",
+    "jailbreak", "SDK", "DSN", "UUID", "CDN", "JWT", "ATS", "IPA", "Periphery", "wordmark", "xcworkspace", "xcarchive",
+    "sentryclirc", "atfood", "atfoods", "checkmark", "xmark", "magnifyingglass", "gearshape", "exclamationmark", "circlepath", "faceid", "dollarsign", "sulphites", "pkey", "uuid", "mafe", "uturn", "mobileprovision", "solub", "Lightroom", "tuist"
+  ]
+}

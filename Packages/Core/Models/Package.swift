@@ -9,13 +9,13 @@ let package = Package(
         .target(
             name: "Models",
             path: "Sources/Models",
-            swiftSettings: [.swiftLanguageMode(.v6)]
+            swiftSettings: [.swiftLanguageMode(.v6), .unsafeFlags(["-warnings-as-errors"])]
         ),
         .testTarget(
             name: "ModelsTests",
             dependencies: ["Models"],
             path: "Tests/ModelsTests",
-            swiftSettings: [.swiftLanguageMode(.v6)]
+            swiftSettings: [.swiftLanguageMode(.v6), .unsafeFlags(["-warnings-as-errors"])]
         ),
     ]
 )

@@ -1,0 +1,65 @@
+# SwiftLint (CI: step "SwiftLint" in .github/workflows/ios.yml, run with --strict).
+included:
+  - App
+  - Packages
+  - UITests
+excluded:
+  - "**/.build"
+  - Derived
+  - "**/Tests"   # test code may use raw literals
+
+disabled_rules:
+  - line_length            # long French strings and SwiftUI chains: reviewed by eye, not by count
+  - todo
+  - trailing_comma         # house style keeps trailing commas
+  - identifier_name        # short ids (id, x, y) are idiomatic here
+  - type_name
+  - large_tuple
+  - nesting
+  - function_body_length
+  - type_body_length
+  - file_length
+  - cyclomatic_complexity
+  - function_parameter_count
+  - implicit_optional_initialization   # `var x: T? = nil` is explicit and fine
+  - colon                  # aligned token tables (ATFRadius)
+  - redundant_string_enum_value
+  - statement_position
+  - static_over_final_class
+  - multiple_closures_with_trailing_closure
+
+opt_in_rules:
+  - empty_count
+  - first_where
+  - contains_over_first_not_nil
+  - redundant_nil_coalescing
+  - fatal_error_message
+
+force_cast: error
+force_try: error
+
+custom_rules:
+  no_color_hex_outside_design_system:
+    name: "Color(hex:) outside DesignSystem"
+    regex: 'Color\(hex:'
+    message: "Use a token from DesignSystem (Color.atf...). Hex colors live in ATFColors.swift only."
+    severity: error
+    excluded: ".*/DesignSystem/.*"
+  no_raw_white_black:
+    name: "Raw .white / .black"
+    regex: '(?<![\w])(Color)?\.(white|black)\b'
+    message: "Use Color.atfField / atfText1 or, over camera and photos, Color.atfOnMedia / Color.atfMedia."
+    severity: error
+    excluded:
+      - ".*/DesignSystem/.*"
+      # ponytail: Auth belongs to another in-flight change (onboarding over photos). Remove this line once it uses atfOnMedia.
+      - ".*/Auth/.*"
+      - "UITests/.*"
+  no_fixed_system_font_size:
+    name: ".font(.system(size:) outside DesignSystem"
+    regex: '\.font\(\.system\(size:'
+    message: "Use a Dynamic Type style (.body, .title3...) or @ScaledMetric; fixed sizes ignore the user's text size."
+    severity: error
+    excluded:
+      - ".*/DesignSystem/.*"
+      - ".*/Auth/.*"

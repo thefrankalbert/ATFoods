@@ -14,7 +14,6 @@ build/
 # Swift Package Manager
 **/.build/
 Packages/checkouts/
-Package.resolved
 
 # Tuist
 .tuist-bin/
@@ -39,5 +38,15 @@ ruvector.db
 .swarm/
 .playwright-mcp/
 
-# Tuist-generated package lock
+
+# Tuist-generated package lock (the committed Package.resolved at the root is the reproducible one)
 .package.resolved
+
+# Local-only folder, not tracked
+Packages/Features/AIRetouch/
+
+# cspell
+node_modules/
+
+# Per-package resolution files made by running tests inside a package (the root Package.resolved is the committed one)
+Packages/**/Package.resolved

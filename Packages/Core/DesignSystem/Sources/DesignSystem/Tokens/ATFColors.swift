@@ -31,10 +31,15 @@ public extension Color {
     static let atfSurface2    = Color(hex: "F0EEE6")
     static let atfBorder      = Color(hex: "1F1E1D").opacity(0.15)
     static let atfBorderStr   = Color(hex: "1F1E1D").opacity(0.30)
+    // Input outline: 3:1 minimum against white and Ivory (WCAG 1.4.11). atfBorder stays for dividers and cards.
+    static let atfFieldBorder = Color(hex: "8C8B86")
     static let atfText1       = Color(hex: "141413")
     static let atfText2       = Color(hex: "5E5D59")
     static let atfText3       = Color(hex: "73726C")
     static let atfOverlay     = Color.black.opacity(0.32)
+    // Camera and photo screens are dark by design: content drawn over media uses these two, never raw white or black.
+    static let atfOnMedia     = Color.white
+    static let atfMedia       = Color.black
 
     // Semantic
     static let atfSuccess     = Color(hex: "4A7A39")

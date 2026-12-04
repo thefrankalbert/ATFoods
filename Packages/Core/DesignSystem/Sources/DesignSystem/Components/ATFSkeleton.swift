@@ -6,6 +6,7 @@ public struct ATFSkeleton: View {
     let height: CGFloat
     let radius: CGFloat
     @State private var phase: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(width: CGFloat? = nil, height: CGFloat = 20, radius: CGFloat = 8) {
         self.width = width; self.height = height; self.radius = radius
@@ -18,6 +19,7 @@ public struct ATFSkeleton: View {
             .clipped()
             .frame(width: width, height: height)
             .onAppear {
+                guard !reduceMotion else { return }   // Reduce Motion: static placeholder, no endless shimmer
                 withAnimation(.linear(duration: 1.4).repeatForever(autoreverses: false)) {
                     phase = 1
                 }

@@ -1,0 +1,12 @@
+{
+  "name": "atfood-tooling",
+  "private": true,
+  "description": "Spell check only (cspell with the French dictionary). The app itself is Swift.",
+  "scripts": {
+    "spell": "cspell --no-progress --no-summary \"App/**/*.swift\" \"Packages/**/Sources/**/*.swift\" \"docs/*.md\""
+  },
+  "devDependencies": {
+    "@cspell/dict-fr-fr": "2.3.2",
+    "cspell": "10.5.2"
+  }
+}

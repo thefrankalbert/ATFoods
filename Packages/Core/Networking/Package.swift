@@ -7,7 +7,7 @@ let package = Package(
     products: [.library(name: "Networking", targets: ["Networking"])],
     dependencies: [
         .package(path: "../Models"),
-        .package(url: "https://github.com/supabase/supabase-swift.git", from: "2.0.0"),
+        .package(url: "https://github.com/supabase/supabase-swift.git", exact: "2.55.8"),
     ],
     targets: [
         .target(
@@ -17,13 +17,13 @@ let package = Package(
                 .product(name: "Supabase", package: "supabase-swift"),
             ],
             path: "Sources/Networking",
-            swiftSettings: [.swiftLanguageMode(.v6)]
+            swiftSettings: [.swiftLanguageMode(.v6), .unsafeFlags(["-warnings-as-errors"])]
         ),
         .testTarget(
             name: "NetworkingTests",
             dependencies: ["Networking"],
             path: "Tests/NetworkingTests",
-            swiftSettings: [.swiftLanguageMode(.v6)]
+            swiftSettings: [.swiftLanguageMode(.v6), .unsafeFlags(["-warnings-as-errors"])]
         ),
     ]
 )

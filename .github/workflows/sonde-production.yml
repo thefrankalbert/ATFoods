@@ -1,0 +1,26 @@
+name: Sonde production
+
+# Hourly probe of the production backend. A failure makes GitHub e-mail the owner.
+# Runs on a GitHub-hosted runner (not the self-hosted Mac) so it works when the Mac is off.
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sonde:
+    name: Supabase health
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BASE: https://nqufpobuozrzwpeijkxt.supabase.co
+      # Public client key (publishable, same as shipped in the app).
+      KEY: sb_publishable_fQdI_8_7tppUUK0wiiIspQ_fj1M7Iux
+    steps:
+      - name: Auth health
+        run: curl -fsS --max-time 30 -H "apikey: $KEY" "$BASE/auth/v1/health"
+      - name: App config table (mobile_app_config, delivered by the web team)
+        run: curl -fsS --max-time 30 -H "apikey: $KEY" "$BASE/rest/v1/mobile_app_config?select=platform"
