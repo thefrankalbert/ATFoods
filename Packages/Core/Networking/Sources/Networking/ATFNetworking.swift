@@ -23,9 +23,9 @@ public protocol ATFNetworking: Sendable {
     /// Another account chosen in the sheet: signed out, throws `ReauthenticationError.otherAccount`.
     func reauthenticate(_ proof: ReauthenticationProof) async throws -> Bool
     /// Deletes the account through the web service (attabl.com), the same path as the dashboard. Owner: closes this
-    /// restaurant (Stripe subscription stopped server-side). Staff: removes the account everywhere.
-    /// Signs out locally on success.
-    func deleteAccount(_ request: AccountDeletionRequest) async throws
+    /// restaurant (Stripe subscription stopped server-side), then removes the account unless the owner still runs
+    /// other restaurants. Staff: removes the account everywhere. Signs out locally on success.
+    func deleteAccount(_ request: AccountDeletionRequest) async throws -> AccountDeletionOutcome
     /// Oldest app version still allowed (table mobile_app_config). nil = no row.
     func appVersionRequirement() async throws -> AppVersionRequirement?
     /// Fires when the session ends outside the app's own sign-out (revoked, password changed on the web).
@@ -110,6 +110,12 @@ public struct AccountDeletionRequest: Equatable, Sendable {
     public static func normalize(_ value: String) -> String {
         value.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
     }
+}
+
+public enum AccountDeletionOutcome: Equatable, Sendable {
+    case accountDeleted
+    /// Owner of other open restaurants: this one is closed, the account stays active for the others.
+    case restaurantClosedAccountKept
 }
 
 /// Error codes of POST /api/mobile/account-deletion, in French for the user.

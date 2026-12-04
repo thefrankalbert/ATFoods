@@ -23,7 +23,7 @@ private final class FlakyNetworking: ATFNetworking, @unchecked Sendable {
     func verifySecondFactor(code: String) async throws -> AppUser { AppUser.mock }
     func reauthenticationMethod() async -> ReauthenticationMethod { .password }
     func reauthenticate(_ proof: ReauthenticationProof) async throws -> Bool { true }
-    func deleteAccount(_ request: AccountDeletionRequest) async throws {}
+    func deleteAccount(_ request: AccountDeletionRequest) async throws -> AccountDeletionOutcome { .accountDeleted }
     func appVersionRequirement() async throws -> AppVersionRequirement? { nil }
     func fetchRestaurants(userID: UUID) async throws -> [Restaurant] { [] }
     func fetchMenuItems(restaurantID: UUID) async throws -> [MenuItem] { [] }

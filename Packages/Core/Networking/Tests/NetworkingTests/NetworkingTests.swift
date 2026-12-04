@@ -117,10 +117,22 @@ private let newPath = "tenant/dish-2.jpg"
     let mock = MockNetworking()
     let owner = Restaurant.mocks[0]
     await #expect(throws: AccountDeletionError.mismatch) {
-        try await mock.deleteAccount(AccountDeletionRequest(kind: .owner, restaurantID: owner.id, confirmation: "autre"))
+        _ = try await mock.deleteAccount(AccountDeletionRequest(kind: .owner, restaurantID: owner.id, confirmation: "autre"))
     }
-    try await mock.deleteAccount(AccountDeletionRequest(kind: .owner, restaurantID: owner.id, confirmation: owner.name))
-    try await mock.deleteAccount(AccountDeletionRequest(kind: .staff, restaurantID: nil, confirmation: "supprimer"))
+    // Owner of a single restaurant: closed, then the account goes too.
+    #expect(try await mock.deleteAccount(
+        AccountDeletionRequest(kind: .owner, restaurantID: owner.id, confirmation: owner.name)) == .accountDeleted)
+    // Owner of another restaurant: this one closes, the account stays for the other.
+    let twoOwned = MockNetworking(restaurants: [owner, Restaurant(name: "Autre", city: "Douala", role: .owner)])
+    #expect(try await twoOwned.deleteAccount(
+        AccountDeletionRequest(kind: .owner, restaurantID: owner.id, confirmation: owner.name)) == .restaurantClosedAccountKept)
+    // Staff path: refused while an open restaurant is owned (like the server), accepted otherwise.
+    await #expect(throws: AccountDeletionError.ownerMustClose) {
+        _ = try await mock.deleteAccount(AccountDeletionRequest(kind: .staff, restaurantID: nil, confirmation: "supprimer"))
+    }
+    let staff = MockNetworking(restaurants: [Restaurant.mocks[1]])
+    #expect(try await staff.deleteAccount(
+        AccountDeletionRequest(kind: .staff, restaurantID: nil, confirmation: "DELETE")) == .accountDeleted)
 }
 
 @Test func malformedImagesNeverBreakTheMenu() throws {

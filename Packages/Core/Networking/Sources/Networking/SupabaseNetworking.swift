@@ -168,34 +168,53 @@ public struct SupabaseNetworking: ATFNetworking {
 
     // MARK: - Account deletion
 
-    public func deleteAccount(_ request: AccountDeletionRequest) async throws {
+    public func deleteAccount(_ request: AccountDeletionRequest) async throws -> AccountDeletionOutcome {
         guard client.auth.currentUser != nil else { throw AccountDeletionError.forbidden }
-        struct Body: Encodable { let kind: String; let tenantSlug: String?; let confirmation: String }
-        var slug: String?
-        if request.kind == .owner {
-            struct SlugRow: Decodable, Sendable { let slug: String }
-            guard let id = request.restaurantID else { throw AccountDeletionError.invalid }
-            let row: SlugRow = try await client.from("tenants").select("slug").eq("id", value: id.uuidString)
-                .single().execute().value
-            slug = row.slug
-        }
         // ponytail: pending drafts of a deleted staff account stay with the restaurant (like its dishes). Removing
         // them here would lose them when the server then refuses; the web service would have to do it.
+        let outcome: AccountDeletionOutcome
+        if request.kind == .owner {
+            guard let id = request.restaurantID else { throw AccountDeletionError.invalid }
+            // 1. Close the restaurant (Stripe cancelled server-side). Idempotent: a retry after a failed step 2 is safe.
+            //    Already closed and hidden from this account (retry): straight to step 2.
+            struct SlugRow: Decodable, Sendable { let slug: String }
+            let rows: [SlugRow] = try await client.from("tenants").select("slug").eq("id", value: id.uuidString)
+                .limit(1).execute().value
+            let closedNow = rows.first != nil
+            if let slug = rows.first?.slug {
+                try await postDeletion(kind: .owner, tenantSlug: slug, confirmation: request.confirmation)
+            }
+            // 2. Closing keeps the auth account and its sessions: remove it on the staff path. Refused with
+            //    ownerMustClose while the owner still runs other restaurants: the account stays active for them.
+            do {
+                try await postDeletion(kind: .staff, tenantSlug: nil, confirmation: "supprimer")
+                outcome = .accountDeleted
+            } catch AccountDeletionError.ownerMustClose where closedNow {
+                outcome = .restaurantClosedAccountKept
+            }
+        } else {
+            try await postDeletion(kind: .staff, tenantSlug: nil, confirmation: request.confirmation)
+            outcome = .accountDeleted
+        }
+        // Forget the session on this device, like the web.
+        try? await client.auth.signOut(scope: .local)
+        return outcome
+    }
 
+    /// One call to the web service. Success is only 200 {"status":"deleted"}.
+    private func postDeletion(kind: AccountDeletionRequest.Kind, tenantSlug: String?, confirmation: String) async throws {
+        struct Body: Encodable { let kind: String; let tenantSlug: String?; let confirmation: String }
         var http = URLRequest(url: accountDeletionURL)
         http.httpMethod = "POST"
         http.setValue("application/json", forHTTPHeaderField: "Content-Type")
         http.setValue("Bearer \(try await client.auth.session.accessToken)", forHTTPHeaderField: "Authorization")
-        http.httpBody = try JSONEncoder().encode(
-            Body(kind: request.kind.rawValue, tenantSlug: slug, confirmation: request.confirmation))
+        http.httpBody = try JSONEncoder().encode(Body(kind: kind.rawValue, tenantSlug: tenantSlug, confirmation: confirmation))
         let (data, response) = try await session.data(for: http)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         struct Answer: Decodable { let status: String? }
         guard status == 200, (try? JSONDecoder().decode(Answer.self, from: data))?.status == "deleted" else {
             throw AccountDeletionError.from(status: status, body: data)
         }
-        // The account (staff) or this restaurant (owner) is gone: forget the session on this device, like the web.
-        try? await client.auth.signOut(scope: .local)
     }
 
     // MARK: - Minimum version

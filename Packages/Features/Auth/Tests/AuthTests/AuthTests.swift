@@ -101,10 +101,23 @@ import Models
     let noRestaurant = AccountDeletionStore(restaurant: nil)
     #expect(noRestaurant.kind == .staff)
     noRestaurant.confirmation = "supprimer"
-    await noRestaurant.load(networking: MockNetworking(reauthentication: .google))
+    let google = MockNetworking(restaurants: [], reauthentication: .google)
+    await noRestaurant.load(networking: google)
     #expect(noRestaurant.canSubmit)   // Google: no password field
-    await noRestaurant.submit(networking: MockNetworking(reauthentication: .google))
-    #expect(noRestaurant.deleted)
+    await noRestaurant.submit(networking: google)
+    #expect(noRestaurant.outcome == .accountDeleted)
+}
+
+@MainActor @Test func ownerOfOtherRestaurantsKeepsTheAccount() async {
+    let owner = Restaurant.mocks[0]
+    let networking = MockNetworking(restaurants: [owner, Restaurant(name: "Autre", city: "Douala", role: .owner)])
+    let store = AccountDeletionStore(restaurant: owner)
+    await store.load(networking: networking)
+    store.confirmation = owner.name
+    store.password = "x"
+    await store.submit(networking: networking)
+    #expect(store.outcome == .restaurantClosedAccountKept)
+    #expect(store.error == nil)
 }
 
 @MainActor @Test func deletionAsksTheSecondFactorAfterReauthentication() async {

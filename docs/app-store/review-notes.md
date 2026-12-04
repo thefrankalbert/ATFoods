@@ -29,8 +29,8 @@ restaurant, the same link on the restaurant list). The user types the confirmati
 owner, the word SUPPRIMER otherwise) and signs in again (password, or Google), then the deletion runs at once, on the
 same server path as the web dashboard:
 - staff account (the demo account is an administrator): the account is removed immediately, in every restaurant;
-- owner: the restaurant closes immediately and its subscription is cancelled; its data and the account are erased
-  after 30 days (the account stays active only for other restaurants the owner still runs).
+- owner: the restaurant closes immediately and its subscription is cancelled, then the account is removed (it
+  stays active only if the owner still runs other restaurants); the restaurant's data is erased after 30 days.
 The app then signs out. Please do not delete the demo account if you need it for later steps.
 
 **Language.** The interface is in French only: the product is sold in French-speaking countries.

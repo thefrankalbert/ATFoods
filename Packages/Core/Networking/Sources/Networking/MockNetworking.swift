@@ -53,7 +53,8 @@ public final class MockNetworking: ATFNetworking {
     }
 
     /// Same checks as the web service: restaurant name (owner) or SUPPRIMER / DELETE (staff).
-    public func deleteAccount(_ request: AccountDeletionRequest) async throws {
+    /// Owner of another restaurant in `restaurants`: that account stays.
+    public func deleteAccount(_ request: AccountDeletionRequest) async throws -> AccountDeletionOutcome {
         try await Task.sleep(for: .milliseconds(300))
         let typed = AccountDeletionRequest.normalize(request.confirmation)
         switch request.kind {
@@ -62,8 +63,12 @@ public final class MockNetworking: ATFNetworking {
                 throw AccountDeletionError.forbidden
             }
             guard typed == AccountDeletionRequest.normalize(restaurant.name) else { throw AccountDeletionError.mismatch }
+            let ownsOthers = restaurants.contains { $0.role == .owner && $0.id != restaurant.id }
+            return ownsOthers ? .restaurantClosedAccountKept : .accountDeleted
         case .staff:
             guard ["supprimer", "delete"].contains(typed) else { throw AccountDeletionError.mismatch }
+            guard !restaurants.contains(where: { $0.role == .owner }) else { throw AccountDeletionError.ownerMustClose }
+            return .accountDeleted
         }
     }
 

@@ -26,7 +26,8 @@ import Networking
     public var error: String?
     /// Platform account: only support can remove it.
     public private(set) var errorNeedsSupport = false
-    public private(set) var deleted = false
+    public private(set) var outcome: AccountDeletionOutcome?
+    public var deleted: Bool { outcome != nil }
     /// Another account was picked in the Google / Apple sheet: networking signed out, closing goes back to login.
     public private(set) var sessionEnded = false
 
@@ -87,9 +88,10 @@ import Networking
                 if try await networking.needsSecondFactor() { return }
                 needsCode = false
             }
-            try await networking.deleteAccount(AccountDeletionRequest(
+            // Owner: closes the restaurant then removes the account. A failure between the two leaves the restaurant
+            // closed; trying again is safe (the closure is idempotent).
+            outcome = try await networking.deleteAccount(AccountDeletionRequest(
                 kind: kind, restaurantID: kind == .owner ? restaurant?.id : nil, confirmation: confirmation))
-            deleted = true
         } catch {
             code = ""
             self.error = UserMessage.from(error)
@@ -223,8 +225,8 @@ public struct AccountDeletionView: View {
         isOwner ? [
             "Le restaurant ferme tout de suite, pour toute l'équipe et pour les autres propriétaires s'il y en a.",
             "Votre abonnement s'arrête aujourd'hui. Plus rien ne vous sera facturé pour ce restaurant.",
-            "Les données du restaurant et votre compte sont effacés au bout de 30 jours. Si vous gérez d'autres restaurants, ils restent ouverts et votre compte reste actif pour eux.",
-            "Après 30 jours, rien ne pourra être récupéré.",
+            "Votre compte est ensuite supprimé. Si vous êtes propriétaire d'autres restaurants, ils restent ouverts et votre compte reste actif pour eux.",
+            "Les données du restaurant sont effacées au bout de 30 jours. Après, rien ne pourra être récupéré.",
         ] : [
             "Votre compte est supprimé tout de suite, dans tous les restaurants où vous travaillez.",
             "Vous ne pourrez plus vous connecter. Votre nom, votre e-mail et votre téléphone sont effacés immédiatement.",

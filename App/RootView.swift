@@ -246,7 +246,12 @@ struct RootView: View {
     private func accountDeleted(_ store: AccountDeletionStore) {
         deletion = nil
         clearSession()   // the networking layer has already signed out on this device
-        showToast(store.kind == .owner ? "Restaurant fermé, abonnement arrêté." : "Compte supprimé.")
+        switch store.outcome {
+        case .restaurantClosedAccountKept:
+            showToast("Restaurant fermé, abonnement arrêté. Votre compte reste actif pour vos autres restaurants.")
+        default:
+            showToast(store.kind == .owner ? "Restaurant fermé et compte supprimé." : "Compte supprimé.")
+        }
     }
 
     /// Clears local state; the network sign-out is done by the caller (ProfileStore shows its spinner).
