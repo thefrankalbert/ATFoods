@@ -60,7 +60,7 @@ Supabase Auth : e-mail et mot de passe, Google (feuille système, même compte q
 
 ## Web (liens)
 
-`https://attabl.com/login`, `/forgot-password`, `/support`, `/legal`, `/privacy` (voir `AttablWeb.swift`). Aucune page de tarif ou d'achat (guideline 3.1.1). Support : `support@attabl.com`.
+`https://attabl.com/login?source=app`, `/forgot-password`, `/support`, `/legal`, `/privacy` (voir `AttablWeb.swift`). Aucune page de tarif ou d'achat (guideline 3.1.1). Support : `support@attabl.com`.
 
 ## Contrôle avant toute migration
 

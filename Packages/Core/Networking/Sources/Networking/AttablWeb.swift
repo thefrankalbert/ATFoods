@@ -4,7 +4,7 @@ import Foundation
 /// No marketing / pricing pages: App Store rule 3.1.1 forbids steering to outside purchases.
 public enum AttablWeb {
     public static let forgotPassword = URL(string: "https://attabl.com/forgot-password")!
-    public static let dashboard = URL(string: "https://attabl.com/login")!
+    public static let dashboard = URL(string: "https://attabl.com/login?source=app")!
     public static let support = URL(string: "https://attabl.com/support")!
     public static let legal = URL(string: "https://attabl.com/legal")!
     public static let privacy = URL(string: "https://attabl.com/privacy")!
