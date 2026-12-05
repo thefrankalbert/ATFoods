@@ -40,7 +40,7 @@ Pendant le service, gardez vos photos en brouillon et rattachez-les aux plats pl
 PENSÉE POUR LE TERRAIN
 Recherche instantanée, filtres par catégorie, plusieurs établissements dans un même compte.
 
-Atfood s'utilise avec un compte Attabl. Connexion par e-mail ou Google (un compte Google peut s'ouvrir dans l'app). L'accès à un restaurant vient d'une invitation depuis son tableau de bord.
+Atfood s'utilise avec un compte Attabl. Connexion par e-mail ou Google (un compte Google peut s'ouvrir dans l'app). L'accès à un restaurant s'obtient depuis le tableau de bord (création ou invitation).
 
 ## Mots-clés (100 caractères max, séparés par des virgules)
 

@@ -16,14 +16,14 @@ struct UpdateRequiredView: View {
             Text("Mise à jour requise")
                 .font(.atfHeadline)
                 .foregroundStyle(Color.atfText1)
-            Text(requirement.storeURL == nil
+            Text(requirement.updateURL == AttablWeb.support
                  ? "Cette version d'Atfood n'est plus prise en charge. Contactez le support Attabl pour obtenir la dernière version."
                  : "Cette version d'Atfood n'est plus prise en charge. Installez la dernière version depuis l'App Store pour continuer.")
                 .font(.atfBody)
                 .foregroundStyle(Color.atfText2)
                 .multilineTextAlignment(.center)
             Spacer()
-            ATFButton(requirement.storeURL == nil ? "Contacter le support" : "Mettre à jour", kind: .primary, fullWidth: true) {
+            ATFButton(requirement.updateURL == AttablWeb.support ? "Contacter le support" : "Mettre à jour", kind: .primary, fullWidth: true) {
                 openURL(requirement.updateURL)
             }
             .padding(.bottom, 32)

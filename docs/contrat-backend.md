@@ -31,13 +31,13 @@ Clé utilisée par l'app : clé publique (publishable, `anon`). Tout passe par l
 
 ## Version minimale (`mobile_app_config`)
 
-Table lue par l'app au lancement et à chaque retour au premier plan (`appVersionRequirement`, `checkMinimumVersion`). Lecture anonyme (clé publique), aucune écriture depuis l'app.
+Table lue par l'app au lancement et à chaque retour au premier plan (`appVersionRequirement`, `checkMinimumVersion`). Lue avec la clé publique, avec ou sans session : la politique RLS doit autoriser la lecture à `anon` et à `authenticated`. Aucune écriture depuis l'app. Seules `min_version` et `store_url` (filtre `platform`) sont lues par le code ; les autres colonnes sont celles vues en production le 2026-12-05.
 
 | Colonne | Type | Rôle |
 |---|---|---|
 | `platform` | texte, clé | `ios` (l'app lit la ligne `platform = 'ios'`) |
 | `min_version` | texte | Version minimale acceptée, comparée numériquement à `CFBundleShortVersionString` ("1.2" = "1.2.0" < "1.10") |
-| `store_url` | texte, nul permis | Page App Store de l'app. Nulle aujourd'hui : l'écran de mise à jour renvoie alors vers `https://attabl.com/support` |
+| `store_url` | texte, nul permis | Page App Store de l'app (https seulement, sinon ignorée). Nulle le 2026-12-05 : l'écran de mise à jour renvoie alors vers `https://attabl.com/support` |
 | `updated_at` | horodatage | Date du dernier changement |
 
 Réponse inexploitable (réseau coupé, `min_version` illisible ou vide) : l'app reste utilisable, jamais bloquée. Cette table n'est pas dans les migrations du dépôt web : à vérifier avant toute migration (voir ci-dessous).

@@ -53,7 +53,7 @@ public struct LoginView: View {
 
                 Spacer().frame(height: 32)
 
-                Text("Atfood s'utilise avec un compte Attabl. L'accès à un restaurant vient d'une invitation depuis son tableau de bord.")
+                Text("Atfood s'utilise avec un compte Attabl. L'accès à un restaurant s'obtient depuis le tableau de bord (création ou invitation).")
                     .font(.atfCaption)
                     .foregroundStyle(Color.atfText3)
                     .multilineTextAlignment(.center)

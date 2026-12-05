@@ -99,6 +99,8 @@ private let newPath = "tenant/dish-2.jpg"
     let store = URL(string: "https://apps.apple.com/app/id1")!
     #expect(AppVersionRequirement(minVersion: "2", storeURL: store).updateURL == store)
     #expect(AppVersionRequirement(minVersion: "2", storeURL: nil).updateURL == AttablWeb.support)
+    // A badly typed value (no scheme) never leaves the screen without a way out.
+    #expect(AppVersionRequirement(minVersion: "2", storeURL: URL(string: "TBD")).updateURL == AttablWeb.support)
 }
 
 @Test func accountDeletionErrorsAreReadFromTheServer() {

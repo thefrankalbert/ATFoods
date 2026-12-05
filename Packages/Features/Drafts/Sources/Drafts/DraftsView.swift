@@ -182,7 +182,7 @@ private struct DraftCard: View {
     let onTap: () -> Void
     let onLongPress: () -> Void
 
-    /// Double ring (dark outside, white inside) so the mark keeps 3:1 on both light and dark photos.
+    /// Double ring (white line over a dark one) so the mark keeps 3:1 on both light and dark photos.
     private var selectionMark: some View {
         ZStack {
             Circle().fill(isSelected ? Color.atfAccent : Color.atfMedia.opacity(0.35))
