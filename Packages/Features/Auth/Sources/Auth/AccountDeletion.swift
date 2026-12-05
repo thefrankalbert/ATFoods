@@ -26,6 +26,9 @@ import Networking
     public var error: String?
     /// Platform account: only support can remove it.
     public private(set) var errorNeedsSupport = false
+    /// Signed in again during this attempt, so the server's 403 means the proof is too old (the server wants a
+    /// sign-in less than 5 minutes old), not that the account is out of reach: ask to confirm again.
+    private var reauthenticated = false
     public private(set) var outcome: AccountDeletionOutcome?
     public var deleted: Bool { outcome != nil }
     /// Another account was picked in the Google / Apple sheet: networking signed out, closing goes back to login.
@@ -83,6 +86,7 @@ import Networking
                 }
                 guard try await networking.reauthenticate(proof) else { return }   // Google sheet closed
                 password = ""
+                reauthenticated = true
                 // Assume the code is needed until the check says otherwise: if it throws, closing still signs out.
                 needsCode = true
                 if try await networking.needsSecondFactor() { return }
@@ -95,7 +99,14 @@ import Networking
         } catch {
             code = ""
             self.error = UserMessage.from(error)
-            errorNeedsSupport = (error as? AccountDeletionError) == .forbidden
+            let forbidden = (error as? AccountDeletionError) == .forbidden
+            if forbidden && reauthenticated {
+                needsCode = false
+                reauthenticated = false
+                self.error = "Votre confirmation a expiré. Confirmez de nouveau votre identité pour continuer."
+            } else {
+                errorNeedsSupport = forbidden
+            }
             if (error as? ReauthenticationError) == .otherAccount { sessionEnded = true }
         }
     }

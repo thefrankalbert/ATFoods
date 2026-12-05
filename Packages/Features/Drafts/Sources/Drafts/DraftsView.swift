@@ -182,6 +182,19 @@ private struct DraftCard: View {
     let onTap: () -> Void
     let onLongPress: () -> Void
 
+    /// Double ring (white line over a dark one) so the mark keeps 3:1 on both light and dark photos.
+    private var selectionMark: some View {
+        ZStack {
+            Circle().fill(isSelected ? Color.atfAccent : Color.atfMedia.opacity(0.35))
+            Circle().strokeBorder(Color.atfMedia.opacity(0.6), lineWidth: 4.5)
+            Circle().strokeBorder(Color.atfOnMedia, lineWidth: 2)
+            if isSelected {
+                Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(Color.atfAccentOn)
+            }
+        }
+        .frame(width: 24, height: 24)
+    }
+
     var body: some View {
         ZStack(alignment: .topTrailing) {
             // The cell sets the size; a .fill image laid out directly would push the grid column wider.
@@ -202,18 +215,18 @@ private struct DraftCard: View {
                 .clipped()
 
             if isMultiSelect {
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.title3.weight(.semibold))
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(isSelected ? Color.atfAccentOn : Color.atfOnMedia, isSelected ? Color.atfAccent : Color.atfMedia.opacity(0.35))
+                selectionMark
                     .padding(6)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 8))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(isSelected ? Color.atfAccent : Color.clear, lineWidth: 3)
-        )
+        .overlay {
+            if isSelected {
+                // Dark ring with a light line inside: readable on any photo (3:1 for graphical objects, WCAG 1.4.11).
+                RoundedRectangle(cornerRadius: 8).strokeBorder(Color.atfAccent, lineWidth: 3)
+                RoundedRectangle(cornerRadius: 8).inset(by: 3).strokeBorder(Color.atfOnMedia, lineWidth: 1.5)
+            }
+        }
         .contentShape(Rectangle())
         .onTapGesture(perform: onTap)
         .onLongPressGesture(perform: onLongPress)

@@ -156,6 +156,10 @@ public struct AppVersionRequirement: Equatable, Sendable {
         self.storeURL = storeURL
     }
 
+    /// Where the update screen sends the user: the App Store page when configured, otherwise the Attabl support page
+    /// (a real way out while `mobile_app_config.store_url` is still empty). Never an invented URL.
+    public var updateURL: URL { storeURL.flatMap { $0.scheme == "https" ? $0 : nil } ?? AttablWeb.support }
+
     /// true when `current` (CFBundleShortVersionString) is older than `minVersion`. Numeric parts, missing ones are 0:
     /// "1.2" == "1.2.0" < "1.10". An unreadable version never blocks.
     public func blocks(current: String) -> Bool {

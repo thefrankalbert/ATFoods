@@ -72,7 +72,11 @@ public final class MockNetworking: ATFNetworking {
         }
     }
 
-    public func appVersionRequirement() async throws -> AppVersionRequirement? { nil }
+    /// UI test hook: launch argument UI_TESTING_UPDATE_REQUIRED shows the update screen (no store URL, like production).
+    public func appVersionRequirement() async throws -> AppVersionRequirement? {
+        ProcessInfo.processInfo.arguments.contains("UI_TESTING_UPDATE_REQUIRED")
+            ? AppVersionRequirement(minVersion: "99.0", storeURL: nil) : nil
+    }
 
     public func signOut() async throws {
         try await Task.sleep(for: .milliseconds(200))

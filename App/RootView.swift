@@ -117,7 +117,7 @@ struct RootView: View {
             }
 
             if let requiredUpdate {
-                UpdateRequiredView(storeURL: requiredUpdate.storeURL).zIndex(200)
+                UpdateRequiredView(requirement: requiredUpdate).zIndex(200)
             }
 
         }

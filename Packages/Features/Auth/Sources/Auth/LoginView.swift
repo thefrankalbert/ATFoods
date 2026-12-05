@@ -27,13 +27,12 @@ public struct LoginView: View {
             VStack(spacing: 0) {
                 Spacer().frame(height: 72)
 
-                // App icon
-                ZStack {
-                    RoundedRectangle(cornerRadius: 20)
-                        .fill(Color.atfAccent)
-                        .frame(width: 72, height: 72)
-                    ATFIconView(.fork, size: 32, color: .atfAccentOn)
-                }
+                // The real app icon (asset in the app target), same as on the home screen.
+                Image("AttablLogo")
+                    .resizable()
+                    .frame(width: 72, height: 72)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .accessibilityHidden(true)
 
                 Spacer().frame(height: 20)
 
@@ -54,7 +53,7 @@ public struct LoginView: View {
 
                 Spacer().frame(height: 32)
 
-                Text("Votre compte se crée depuis le tableau de bord Attabl de votre restaurant.")
+                Text("Atfood s'utilise avec un compte Attabl. L'accès à un restaurant s'obtient depuis le tableau de bord (création ou invitation).")
                     .font(.atfCaption)
                     .foregroundStyle(Color.atfText3)
                     .multilineTextAlignment(.center)
