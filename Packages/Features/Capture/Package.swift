@@ -9,7 +9,7 @@ let package = Package(
         .package(path: "../../Core/DesignSystem"),
         .package(path: "../../Core/Models"),
         .package(path: "../../Core/Networking"),
-        .package(url: "https://github.com/guoyingtao/Mantis.git", from: "3.1.0"),
+        .package(url: "https://github.com/guoyingtao/Mantis.git", exact: "3.1.1"),
     ],
     targets: [
         .target(
@@ -21,13 +21,13 @@ let package = Package(
                 .product(name: "Mantis", package: "Mantis"),
             ],
             path: "Sources/Capture",
-            swiftSettings: [.swiftLanguageMode(.v6)]
+            swiftSettings: [.swiftLanguageMode(.v6), .unsafeFlags(["-warnings-as-errors"])]
         ),
         .testTarget(
             name: "CaptureTests",
             dependencies: ["Capture"],
             path: "Tests/CaptureTests",
-            swiftSettings: [.swiftLanguageMode(.v6)]
+            swiftSettings: [.swiftLanguageMode(.v6), .unsafeFlags(["-warnings-as-errors"])]
         ),
     ]
 )

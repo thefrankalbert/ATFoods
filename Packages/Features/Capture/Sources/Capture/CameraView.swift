@@ -143,7 +143,7 @@ public struct CameraView: View {
 
     public var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            Color.atfMedia.ignoresSafeArea()
 
             if isCameraAvailable {
                 CameraPreviewLayer(holder: holder, onTapDevicePoint: { holder.focus(at: $0) }, onPreviewAngle: { angle in
@@ -156,14 +156,14 @@ public struct CameraView: View {
             } else if permissionDenied {
                 VStack(spacing: 16) {
                     Image(systemName: "camera.fill")
-                        .font(.system(size: 40))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .font(.largeTitle).imageScale(.large)
+                        .foregroundStyle(Color.atfOnMedia.opacity(0.6))
                     Text("Accès à l'appareil photo refusé")
                         .font(.atfHeadline)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Color.atfOnMedia)
                     Text("Autorisez la caméra dans les Réglages pour photographier vos plats, ou choisissez une photo dans la galerie.")
                         .font(.atfBody)
-                        .foregroundStyle(.white.opacity(0.75))
+                        .foregroundStyle(Color.atfOnMedia.opacity(0.75))
                         .multilineTextAlignment(.center)
                     ATFDarkButton("Ouvrir les Réglages") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
@@ -179,11 +179,11 @@ public struct CameraView: View {
                         .font(.atfBody)
                         .opacity(0.75)
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.atfOnMedia)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
             } else {
-                ProgressView().tint(.white)
+                ProgressView().tint(Color.atfOnMedia)
             }
 
             // Overlay controls (inside the safe area: below the navigation bar, above the home indicator)
@@ -192,7 +192,7 @@ public struct CameraView: View {
                 if let error = store.error {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
                         .font(.atfCaption)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Color.atfOnMedia)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
                         .background(Color.atfDanger, in: Capsule())   // error stays red: it must stand out on the preview
@@ -211,18 +211,19 @@ public struct CameraView: View {
 
                 // Bottom bar: gallery (left), shutter (center), like the system Camera app.
                 HStack {
+                    let loadingPick = isLoadingPick   // read here: the label closure is not main-actor isolated
                     PhotosPicker(selection: $pickedItem, matching: .images) {
                         Group {
-                            if isLoadingPick {
-                                ProgressView().tint(.white)
+                            if loadingPick {
+                                ProgressView().tint(Color.atfOnMedia)
                             } else {
                                 Image(systemName: "photo.on.rectangle")
-                                    .font(.system(size: 22, weight: .semibold))
+                                    .font(.title2.weight(.semibold))
                             }
                         }
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Color.atfOnMedia)
                         .frame(width: 56, height: 56)
-                        .background(Color.black.opacity(0.45), in: Circle())   // readable over a white tablecloth
+                        .background(Color.atfMedia.opacity(0.45), in: Circle())   // readable over a white tablecloth
                     }
                     .disabled(isLoadingPick || store.isCapturing)
                     .accessibilityLabel("Choisir dans la galerie")
@@ -233,11 +234,11 @@ public struct CameraView: View {
                     // Shutter button: ring turns green when guidance is satisfied (never blocks).
                     Button(action: { capturePhoto() }) {
                         Circle()
-                            .fill(Color.white)
+                            .fill(Color.atfOnMedia)
                             .frame(width: 72, height: 72)
                             .overlay(
                                 Circle()
-                                    .stroke(guidance.isReady ? Color.atfSuccess : Color.white.opacity(0.5), lineWidth: 4)
+                                    .stroke(guidance.isReady ? Color.atfSuccess : Color.atfOnMedia.opacity(0.5), lineWidth: 4)
                                     .frame(width: 82, height: 82)
                             )
                     }
@@ -257,10 +258,10 @@ public struct CameraView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarRole(.editor)
         // The dark scheme only applies to a visible bar: black bar, white title, chevron and status bar.
-        .toolbarBackground(Color.black, for: .navigationBar)
+        .toolbarBackground(Color.atfMedia, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
-        .tint(.white)
+        .tint(Color.atfOnMedia)
         .toolbar {
             // No flash on this device (most iPads) or no camera: no button that would do nothing.
             if isCameraAvailable, holder.device?.hasFlash == true {
@@ -268,7 +269,7 @@ public struct CameraView: View {
                 Button { flashEnabled.toggle() } label: {
                     Image(systemName: flashEnabled ? "bolt.fill" : "bolt.slash.fill")
                 }
-                .tint(.white)
+                .tint(Color.atfOnMedia)
                 .accessibilityLabel(flashEnabled ? "Flash activé" : "Flash désactivé")
               }
             }
@@ -363,6 +364,20 @@ public struct CameraView: View {
     // MARK: - Capture
 
     private func capturePhoto() {
+        #if DEBUG
+        // UI tests (UI_TESTING_CAMERA) have no camera: the shutter hands over a generated plate photo so the
+        // photo, new dish, save journey can run on the mock backend. Never compiled into Release.
+        if ProcessInfo.processInfo.arguments.contains("UI_TESTING_CAMERA") {
+            let size = CGSize(width: 1200, height: 1200)
+            let image = UIGraphicsImageRenderer(size: size).image { ctx in
+                UIColor(red: 0.85, green: 0.47, blue: 0.34, alpha: 1).setFill()
+                ctx.fill(CGRect(origin: .zero, size: size))
+            }
+            store.setCapturedImage(image)
+            onCapture()
+            return
+        }
+        #endif
         // Capturing on an inactive connection raises an NSException (e.g. tap right after a retake).
         guard isCameraAvailable else { return }
         guard holder.photoOutput.connection(with: .video)?.isActive == true else {

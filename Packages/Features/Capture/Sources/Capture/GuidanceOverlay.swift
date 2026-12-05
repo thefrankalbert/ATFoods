@@ -11,7 +11,7 @@ struct GuidanceOverlay: View {
             ZStack {
                 grid
                 Circle()
-                    .stroke(engine.isReady ? Color.atfSuccess : .white.opacity(0.7),
+                    .stroke(engine.isReady ? Color.atfSuccess : Color.atfOnMedia.opacity(0.7),
                             style: StrokeStyle(lineWidth: 2, dash: engine.isReady ? [] : [8, 6]))
                     .frame(width: side, height: side)
                 levelBar
@@ -33,14 +33,14 @@ struct GuidanceOverlay: View {
                     p.move(to: CGPoint(x: 0, y: y)); p.addLine(to: CGPoint(x: geo.size.width, y: y))
                 }
             }
-            .stroke(.white.opacity(0.25), lineWidth: 0.5)
+            .stroke(Color.atfOnMedia.opacity(0.25), lineWidth: 0.5)
         }
     }
 
     private var levelBar: some View {
         let level = abs(engine.roll) <= 5
         return Capsule()
-            .fill(level ? Color.atfSuccess : .white)
+            .fill(level ? Color.atfSuccess : Color.atfOnMedia)
             .frame(width: 90, height: 3)
             .rotationEffect(.degrees(-engine.roll))
     }
@@ -61,10 +61,10 @@ struct GuidanceBanner: View {
                 .font(.atfMono)
                 .opacity(0.8)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(Color.atfOnMedia)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(ready ? Color.atfSuccess : Color.black.opacity(0.55), in: Capsule())
+        .background(ready ? Color.atfSuccess : Color.atfMedia.opacity(0.55), in: Capsule())
         .animation(.easeOut(duration: 0.2), value: engine.hint)
         .accessibilityElement(children: .combine)
     }
@@ -81,10 +81,10 @@ struct CaptureModePicker: View {
                 Button { engine.mode = mode } label: {
                     Text(mode.rawValue)
                         .font(.atfCaption)
-                        .foregroundStyle(isOn ? Color.black : .white)
+                        .foregroundStyle(isOn ? Color.atfMedia : Color.atfOnMedia)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
-                        .background(isOn ? Color.white : Color.black.opacity(0.55), in: Capsule())
+                        .background(isOn ? Color.atfOnMedia : Color.atfMedia.opacity(0.55), in: Capsule())
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                 }

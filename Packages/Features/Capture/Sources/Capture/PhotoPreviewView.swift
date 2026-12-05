@@ -31,7 +31,7 @@ public struct PhotoPreviewView: View {
 
     public var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            Color.atfMedia.ignoresSafeArea()
 
             // Overlay
             VStack(spacing: 12) {
@@ -59,7 +59,7 @@ public struct PhotoPreviewView: View {
                 if let backgroundError {
                     Text(backgroundError)
                         .font(.atfCaption)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Color.atfOnMedia)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 20)
                 }
@@ -80,16 +80,16 @@ public struct PhotoPreviewView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarRole(.editor)
         // The dark scheme only applies to a visible bar: black bar, white title, chevron and status bar.
-        .toolbarBackground(Color.black, for: .navigationBar)
+        .toolbarBackground(Color.atfMedia, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
-        .tint(.white)
+        .tint(Color.atfOnMedia)
         .navigationBarBackButtonHidden(isRemovingBackground)   // the cutout must not land after the user left
         .backGestureLocked(isRemovingBackground)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showCropper = true } label: { Image(systemName: "crop.rotate") }
-                    .tint(.white)
+                    .tint(Color.atfOnMedia)
                     .disabled(isRemovingBackground)
                     .accessibilityLabel("Recadrer")
             }
@@ -109,6 +109,7 @@ public struct PhotoPreviewView: View {
                     }
                     .onCancel { showCropper = false }
                     .ignoresSafeArea()
+                    .privacyVeil()   // a full screen cover draws above the root view's veil
             }
         }
     }
@@ -119,17 +120,17 @@ public struct PhotoPreviewView: View {
         Button(action: toggleBackground) {
             HStack(spacing: 8) {
                 if isRemovingBackground {
-                    ProgressView().tint(.black)
+                    ProgressView().tint(Color.atfMedia)
                 } else {
                     Image(systemName: originalImage == nil ? "wand.and.stars" : "arrow.uturn.backward")
                 }
                 Text(originalImage == nil ? "Fond blanc" : "Fond d'origine")
                     .font(.atfCaption)
             }
-            .foregroundStyle(.black)
+            .foregroundStyle(Color.atfMedia)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .background(.white, in: Capsule())
+            .background(Color.atfOnMedia, in: Capsule())
         }
         .disabled(isRemovingBackground || store.capturedImage == nil)
         .accessibilityIdentifier("whiteBackgroundButton")

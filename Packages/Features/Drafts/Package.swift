@@ -19,13 +19,13 @@ let package = Package(
                 .product(name: "Networking", package: "Networking"),
             ],
             path: "Sources/Drafts",
-            swiftSettings: [.swiftLanguageMode(.v6)]
+            swiftSettings: [.swiftLanguageMode(.v6), .unsafeFlags(["-warnings-as-errors"])]
         ),
         .testTarget(
             name: "DraftsTests",
             dependencies: ["Drafts"],
             path: "Tests/DraftsTests",
-            swiftSettings: [.swiftLanguageMode(.v6)]
+            swiftSettings: [.swiftLanguageMode(.v6), .unsafeFlags(["-warnings-as-errors"])]
         ),
     ]
 )

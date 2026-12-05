@@ -172,15 +172,20 @@ public struct HomeView: View {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(Color.atfText2)
                     .accessibilityHidden(true)
-                TextField("Rechercher un plat", text: $store.searchText)
+                TextField("Rechercher un plat", text: $store.searchText, prompt: Text("Rechercher un plat").foregroundStyle(Color.atfText3))
                     .focused($isSearching)
                     .submitLabel(.search)
                     .autocorrectionDisabled()
                     .accessibilityIdentifier("searchField")
                 if !store.searchText.isEmpty {
                     Button { store.searchText = "" } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(Color.atfText3)
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(Color.atfText3)
+                            .frame(minWidth: 44, minHeight: 44)   // 44 pt touch target around a 16 pt glyph
+                            .contentShape(Rectangle())
                     }
+                    .padding(.trailing, -12)   // the target grows, the capsule keeps its look
+                    .padding(.vertical, -2)   // 44 pt target inside a 40 pt capsule: no height jump when typing
                     .buttonStyle(.plain)
                     .accessibilityLabel("Effacer la recherche")
                 }
@@ -243,7 +248,7 @@ public struct HomeView: View {
             .chipStyle(isOn: isOn)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(section.title), \(section.items.count) \(section.items.count > 1 ? "plats" : "plat")")
+        .accessibilityLabel("\(section.title) \(section.items.count)")   // starts with the visible text (WCAG 2.5.3)
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .accessibilityIdentifier("category_\(section.title)")
     }
@@ -263,7 +268,7 @@ public struct HomeView: View {
             }
             .chipStyle(isOn: store.filter != .all)
         }
-        .accessibilityLabel(store.filter == .all ? "Filtrer" : "Filtre : \(store.filter.label)")
+        .accessibilityLabel(store.filter == .all ? "Filtrer" : "\(store.filter.label) · \(store.count(store.filter))")
         .accessibilityIdentifier("filterMenu")
         .sensoryFeedback(.selection, trigger: store.filter)
     }
@@ -353,7 +358,7 @@ private struct DishRow: View {
     let price: String
     let isUpdating: Bool
     let onOpen: () -> Void
-    let onToggle: (Bool) -> Void
+    let onToggle: @MainActor @Sendable (Bool) -> Void
 
     var body: some View {
         HStack(spacing: 12) {

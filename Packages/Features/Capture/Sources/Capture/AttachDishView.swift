@@ -128,7 +128,7 @@ public struct AttachDishView: View {
     private var searchField: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(Color.atfText3)
-            TextField("Rechercher un plat", text: $search)
+            TextField("Rechercher un plat", text: $search, prompt: Text("Rechercher un plat").foregroundStyle(Color.atfText3))
                 .autocorrectionDisabled()
                 .foregroundStyle(Color.atfText1)
         }

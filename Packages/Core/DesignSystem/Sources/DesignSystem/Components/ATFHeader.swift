@@ -29,6 +29,7 @@ public struct ATFSection<Content: View>: View {
                     .font(.footnote)
                     .foregroundStyle(Color.atfText2)
                     .padding(.horizontal, 16)
+                    .accessibilityAddTraits(.isHeader)
             }
             VStack(alignment: .leading, spacing: 0) { content }
                 .background(Color.atfField, in: RoundedRectangle(cornerRadius: 12))

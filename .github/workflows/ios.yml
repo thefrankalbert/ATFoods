@@ -5,19 +5,25 @@ on:
   push:
     branches: [main]
 
+# Least privilege: no job here writes to the repository.
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Actions are pinned by commit SHA (the tag in the comment is only a label). Dependabot (github-actions) proposes updates.
 jobs:
   text:
     name: No em or en dash
     # Self-hosted Mac runner (free): GitHub-hosted minutes are blocked on this account.
     runs-on: [self-hosted, atfood-mac]
+    timeout-minutes: 10
     env:
       LC_ALL: en_US.UTF-8
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Scan app, packages, tests and docs
         run: |
           # -I: text files only (screenshots and photos are binary)
@@ -25,13 +31,49 @@ jobs:
             echo "::error::Em or en dash found (house rule: use a comma, colon, period or parentheses)"
             exit 1
           fi
+      - name: Brand name (Attabl, never the old spelling)
+        run: |
+          if git grep -nI 'À Table' -- App Packages UITests; then
+            echo "::error::Old brand name found: the product is called Attabl"
+            exit 1
+          fi
+
+  lint:
+    name: SwiftLint and spelling
+    runs-on: [self-hosted, atfood-mac]
+    timeout-minutes: 15
+    env:
+      LC_ALL: en_US.UTF-8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: "SwiftLint (strict, custom rules forbid raw colors and fixed font sizes)"
+        run: |
+          command -v swiftlint >/dev/null || brew install swiftlint
+          swiftlint lint --strict --quiet
+      - name: Spelling (cspell with the French dictionary, no account needed)
+        run: |
+          export PATH="/opt/homebrew/opt/node@24/bin:$HOME/.npm-global/bin:$PATH"
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm run spell
+
+  osv:
+    name: Known vulnerabilities (OSV)
+    runs-on: [self-hosted, atfood-mac]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: OSV-Scanner on the pinned Swift dependencies (fails on any known vulnerability)
+        run: |
+          command -v osv-scanner >/dev/null || brew install osv-scanner
+          osv-scanner scan -L Package.resolved
 
   ios:
     name: Unit tests and builds
     runs-on: [self-hosted, atfood-mac]
-    timeout-minutes: 60
+    # The runner is slow (a first run was cut at 60 min): generous limit, UI tests live in their own job.
+    timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Xcode on the runner
         run: xcodebuild -version
@@ -44,6 +86,11 @@ jobs:
 
       - name: Generate the Xcode project
         run: tuist generate --no-open
+
+      - name: Reproducible dependencies (committed Package.resolved)
+        run: |
+          mkdir -p ATFood.xcworkspace/xcshareddata/swiftpm
+          cp Package.resolved ATFood.xcworkspace/xcshareddata/swiftpm/Package.resolved
 
       - name: Pick an iPhone simulator
         run: |
@@ -63,16 +110,51 @@ jobs:
             echo "::endgroup::"
           done
 
-      - name: App builds (Debug simulator, Release device)
+      - name: App builds (Debug simulator, Release device), warnings are errors
         run: |
           set -o pipefail
           xcodebuild build -workspace ATFood.xcworkspace -scheme ATFood -configuration Debug \
-            -destination "id=$SIM" -quiet
-          xcodebuild build -workspace ATFood.xcworkspace -scheme ATFood -configuration Release \
-            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO -quiet
+            -destination "id=$SIM" -onlyUsePackageVersionsFromResolvedFile -quiet
+          CI=1 xcodebuild build -workspace ATFood.xcworkspace -scheme ATFood -configuration Release \
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO -onlyUsePackageVersionsFromResolvedFile -quiet
 
       - name: UI smoke tests (mock backend)
         run: |
           set -o pipefail
           xcodebuild test -workspace ATFood.xcworkspace -scheme ATFood -destination "id=$SIM" \
-            -only-testing:ATFoodUITests/SmokeTest -quiet
+            -only-testing:ATFoodUITests/SmokeTest -onlyUsePackageVersionsFromResolvedFile -quiet
+
+  ui:
+    name: UI tests (mock backend)
+    runs-on: [self-hosted, atfood-mac]
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Tuist (version pinned in mise.toml, mise installed on the Mac)
+        run: |
+          mise trust --yes
+          mise install
+          dirname "$(mise which tuist)" >> "$GITHUB_PATH"
+
+      - name: Generate the Xcode project
+        run: tuist generate --no-open
+
+      - name: Reproducible dependencies (committed Package.resolved)
+        run: |
+          mkdir -p ATFood.xcworkspace/xcshareddata/swiftpm
+          cp Package.resolved ATFood.xcworkspace/xcshareddata/swiftpm/Package.resolved
+
+      - name: Pick an iPhone simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j \
+            | jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name == "iPhone 17 Pro")] | first | .udid')
+          echo "SIM=$UDID" >> "$GITHUB_ENV"
+
+      - name: UI tests (gestures, screens, photo then new dish then save)
+        run: |
+          set -o pipefail
+          xcodebuild test -workspace ATFood.xcworkspace -scheme ATFood -destination "id=$SIM" \
+            -only-testing:ATFoodUITests/GestureSafetyTest \
+            -only-testing:ATFoodUITests/ScreensTest \
+            -only-testing:ATFoodUITests/CoreFlowTest -onlyUsePackageVersionsFromResolvedFile -quiet

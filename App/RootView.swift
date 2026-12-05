@@ -459,6 +459,12 @@ struct RootView: View {
                         if case .draft(let previous) = nav.formStore?.photo, previous.id == draft.id,
                            nav.formStore?.isDishCreated == true {} else { nav.formStore = nil }
                         path.append(.attachDraft(draft))
+                    },
+                    onOpenCamera: {
+                        guard let restaurant = nav.homeStore?.restaurant else { return }
+                        nav.captureStore = CaptureStore(restaurant: restaurant)
+                        nav.formStore = nil
+                        path.append(.camera)
                     }
                 )
             }

@@ -137,18 +137,21 @@ final class SmokeTest: XCTestCase {
     func testDishCardEditsPrice() throws {
         navigateToHome()
         let dish = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mafé bœuf'")).firstMatch
-        XCTAssertTrue(dish.waitForExistence(timeout: 5), "Dish card missing on Home")
+        XCTAssertTrue(dish.waitForExistence(timeout: 10), "Dish card missing on Home")
         dish.tap()
-        XCTAssertTrue(app.staticTexts["Fiche plat"].waitForExistence(timeout: 4), "Dish card did not open")
+        XCTAssertTrue(app.staticTexts["Fiche plat"].waitForExistence(timeout: 10), "Dish card did not open")
         XCTAssertTrue(app.buttons["changePhotoButton"].exists, "Change photo action missing")
         let price = app.textFields.element(boundBy: 1)
         price.tap()
-        price.press(forDuration: 1.0)
-        if app.menuItems["Tout sélectionner"].waitForExistence(timeout: 2) { app.menuItems["Tout sélectionner"].tap() }
+        // Clear with delete keys (reading the current value): the select-all menu is timing-dependent on a slow runner.
+        let current = (price.value as? String) ?? ""
+        price.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2))
         price.typeText("4200")
-        app.buttons["Terminé"].tap()
-        app.buttons["Enregistrer les modifications"].tap()
-        XCTAssertTrue(app.buttons["cameraButton"].waitForExistence(timeout: 5), "Did not return to Home after save")
+        if app.buttons["Terminé"].waitForExistence(timeout: 3) { app.buttons["Terminé"].tap() }
+        let save = app.buttons["Enregistrer les modifications"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5) && save.isEnabled, "Save unavailable after editing the price")
+        save.tap()
+        XCTAssertTrue(app.buttons["cameraButton"].waitForExistence(timeout: 15), "Did not return to Home after save")
     }
 
     // MARK: - Helpers

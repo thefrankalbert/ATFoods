@@ -1,0 +1,16 @@
+version: 2
+updates:
+  # Swift packages declared in the Package.swift files (supabase-swift, Mantis...).
+  # Each entry covers one manifest folder; Dependabot opens a PR, CI runs the tests, a human merges.
+  - package-ecosystem: swift
+    directory: /Packages/Core/Networking
+    schedule:
+      interval: weekly
+  - package-ecosystem: swift
+    directory: /Packages/Features/Capture
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

@@ -42,7 +42,7 @@ struct CameraPreviewLayer: UIViewRepresentable {
         var observation: NSKeyValueObservation?
         override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
         var videoPreviewLayer: AVCaptureVideoPreviewLayer {
-            layer as! AVCaptureVideoPreviewLayer
+            layer as? AVCaptureVideoPreviewLayer ?? AVCaptureVideoPreviewLayer()
         }
 
         @objc func handleTap(_ gesture: UITapGestureRecognizer) {
