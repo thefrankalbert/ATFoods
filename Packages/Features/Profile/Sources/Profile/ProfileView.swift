@@ -71,7 +71,7 @@ public struct ProfileView: View {
                 .foregroundStyle(Color.atfText1)
 
             }
-            // One line, shrunk if needed: a wrapped e-mail gets a hyphen inserted by the text engine ("chezflo- / ra.cm").
+            // One line, shrunk if needed: a wrapped e-mail gets a hyphen inserted by the text engine mid-domain.
             Text(verbatim: store.user.email)
                 .font(.atfCaption)
                 .foregroundStyle(Color.atfText2)
