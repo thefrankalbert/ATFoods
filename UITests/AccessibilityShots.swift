@@ -56,6 +56,8 @@ final class AccessibilityShots: XCTestCase {
         app.buttons["profileButton"].tap()
         XCTAssertTrue(app.buttons["Se déconnecter"].waitForExistence(timeout: 5) || app.staticTexts["Restaurant actif"].waitForExistence(timeout: 5))
         try shot("profile-\(suffix)")
+        app.swipeUp()
+        try shot("profile-suite-\(suffix)")
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.buttons["cameraButton"].waitForExistence(timeout: 5))
 
