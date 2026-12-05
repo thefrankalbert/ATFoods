@@ -71,9 +71,13 @@ public struct ProfileView: View {
                 .foregroundStyle(Color.atfText1)
 
             }
-            Text(store.user.email)
+            // One line, shrunk if needed: a wrapped e-mail gets a hyphen inserted by the text engine ("chezflo- / ra.cm").
+            Text(verbatim: store.user.email)
                 .font(.atfCaption)
                 .foregroundStyle(Color.atfText2)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .padding(.horizontal, 16)
         }
         .padding(.vertical, 28)
     }
@@ -178,14 +182,17 @@ public struct ProfileView: View {
 
     private func settingsRow(icon: String, label: String, tint: Color? = nil,
                              action: @escaping () -> Void) -> some View {
-        HStack(spacing: 14) {
+        HStack(alignment: .firstTextBaseline, spacing: 14) {
             Image(systemName: icon)
                 .font(.body)
                 .foregroundStyle(tint ?? Color.atfText2)
-                .frame(width: 22)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // capped: at AX5 the symbol overflowed its 22 pt slot onto the label
+                .frame(width: 30)
             Text(label)
                 .font(.body)
                 .foregroundStyle(tint ?? Color.atfText1)
+                .lineLimit(2)
+                .minimumScaleFactor(0.6)   // shrinks instead of letting the text engine hyphenate a long word at AX5
             Spacer()
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.semibold))

@@ -103,6 +103,13 @@ private let newPath = "tenant/dish-2.jpg"
     #expect(AppVersionRequirement(minVersion: "2", storeURL: URL(string: "TBD")).updateURL == AttablWeb.support)
 }
 
+@Test func everyWebPageOpenedFromTheAppCarriesSourceApp() {
+    // The web hides its pricing / signup links for ?source=app (audit E1b).
+    for url in [AttablWeb.forgotPassword, AttablWeb.dashboard, AttablWeb.support, AttablWeb.legal, AttablWeb.privacy] {
+        #expect(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems == [URLQueryItem(name: "source", value: "app")])
+    }
+}
+
 @Test func accountDeletionErrorsAreReadFromTheServer() {
     for code in ["rateLimited", "invalid", "mismatch", "forbidden", "ownerMustClose", "failed"] {
         let error = AccountDeletionError.from(status: 400, body: Data(#"{"error":"\#(code)"}"#.utf8))

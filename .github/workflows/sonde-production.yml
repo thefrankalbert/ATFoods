@@ -1,6 +1,7 @@
 name: Sonde production
 
 # Hourly probe of the production backend. A failure makes GitHub e-mail the owner.
+# Read-only: GET with the public key only, no write, no account sign-in. Every step must pass.
 # Runs on a GitHub-hosted runner (not the self-hosted Mac) so it works when the Mac is off.
 on:
   schedule:
@@ -25,4 +26,12 @@ jobs:
           curl -fsS --max-time 30 -H "apikey: $KEY" "$BASE/auth/v1/health"
       - name: App config table (mobile_app_config, delivered by the web team)
         run: |
-          curl -fsS --max-time 30 -H "apikey: $KEY" "$BASE/rest/v1/mobile_app_config?select=platform"
+          curl -fsS --max-time 30 -H "apikey: $KEY" "$BASE/rest/v1/mobile_app_config?select=platform" \
+            | jq -e 'length > 0'
+      - name: Public menu readable (menu_items, one row)
+        run: |
+          curl -fsS --max-time 30 -H "apikey: $KEY" "$BASE/rest/v1/menu_items?select=id&limit=1" \
+            | jq -e 'length == 1'
+      - name: Web site up (attabl.com)
+        run: |
+          curl -fsS --max-time 30 -o /dev/null https://attabl.com
