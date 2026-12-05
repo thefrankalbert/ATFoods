@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "AttablLogo.png",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

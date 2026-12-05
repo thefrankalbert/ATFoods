@@ -172,7 +172,7 @@ public struct HomeView: View {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(Color.atfText2)
                     .accessibilityHidden(true)
-                TextField("Rechercher un plat", text: $store.searchText, prompt: Text("Rechercher un plat").foregroundStyle(Color.atfText3))
+                TextField("Rechercher un plat", text: $store.searchText, prompt: Text("Rechercher un plat").foregroundStyle(Color.atfText2))
                     .focused($isSearching)
                     .submitLabel(.search)
                     .autocorrectionDisabled()

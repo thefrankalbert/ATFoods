@@ -9,7 +9,7 @@ Choix assumés ou contraintes du moment. Rien ici n'est un bug caché.
 | Sign in with Apple en attente | Code prêt, coupé par `signInWithApple = false` : l'équipe personnelle ne peut pas signer ce droit. La règle App Store 4.8 impose Apple dès qu'un autre connecteur social (Google) est proposé : à lever avant la soumission | Équipe Apple Developer payante, fournisseur Apple activé sur Supabase (client ID `com.attable.atfood`), puis passer le drapeau à `true` |
 | Envoi à App Store Connect impossible | Même cause : équipe personnelle | Équipe payante |
 | iPhone seulement | Pas de mise en page iPad ni Mac ; l'app tourne en fenêtre iPhone sur iPad | Ajouter les destinations et les mises en page |
-| Pas de création de compte | Les comptes viennent du tableau de bord web (règle 3.1.1 : aucun achat dans l'app) | Hors périmètre |
+| Pas d'abonnement dans l'app | Un compte Google peut s'ouvrir dans l'app, mais restaurants et abonnements viennent du tableau de bord web (règle 3.1.1 : aucun achat dans l'app) ; l'accès à un restaurant vient d'une invitation | Hors périmètre |
 | Pas de régression visuelle automatique | Les tests d'interface prennent des captures sans comparaison | Tests de captures de référence |
 | Sentry : une seule sonde | Offre actuelle ; la sonde de production tourne sur GitHub Actions | Offre supérieure |
 | Runner de CI unique | Le Mac du propriétaire, un job à la fois ; indisponible s'il est éteint | Runner dédié |

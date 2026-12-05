@@ -14,6 +14,7 @@ public struct ATFButton: View {
     let icon: ATFIcon?
     let iconRight: ATFIcon?
     let action: @MainActor () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     public init(
         _ label: String,
@@ -47,6 +48,7 @@ public struct ATFButton: View {
                 }
                 Text(label)
                     .font(.atfBodyStr)
+                    .multilineTextAlignment(.center)
                 if let iconRight {
                     ATFIconView(iconRight, size: 18, color: foregroundColor)
                 }
@@ -54,12 +56,13 @@ public struct ATFButton: View {
             .frame(maxWidth: isFullWidth ? .infinity : nil)
             .frame(minHeight: 50)
             .padding(.horizontal, 22)
+            .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? 10 : 0)
             .background(isDisabled ? AnyShapeStyle(Color.atfSurface2) : background)
             .foregroundStyle(isDisabled ? Color.atfText3 : foregroundColor)
-            .clipShape(Capsule())
-            .contentShape(Capsule())   // clear kinds (ghost, outline) are tappable on the whole pill
+            .clipShape(shape)
+            .contentShape(shape)   // clear kinds (ghost, outline) are tappable on the whole pill
             .overlay(
-                Capsule()
+                shape
                     .strokeBorder(borderColor, lineWidth: kind == .outline ? 1 : 0)
             )
         }
@@ -67,6 +70,10 @@ public struct ATFButton: View {
         .disabled(isDisabled || isLoading)
         .buttonStyle(ATFScaleButtonStyle())
     }
+
+    /// Same look as a pill at the 50 pt minimum height, but a label wrapped on several lines (accessibility text
+    /// sizes) is not cut by full round ends.
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 25) }
 
     private var background: AnyShapeStyle {
         switch kind {

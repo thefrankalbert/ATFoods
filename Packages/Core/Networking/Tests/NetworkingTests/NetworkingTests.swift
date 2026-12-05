@@ -95,6 +95,12 @@ private let newPath = "tenant/dish-2.jpg"
     #expect(!req.blocks(current: "1..0"))
 }
 
+@Test func updateScreenAlwaysHasARealDestination() {
+    let store = URL(string: "https://apps.apple.com/app/id1")!
+    #expect(AppVersionRequirement(minVersion: "2", storeURL: store).updateURL == store)
+    #expect(AppVersionRequirement(minVersion: "2", storeURL: nil).updateURL == AttablWeb.support)
+}
+
 @Test func accountDeletionErrorsAreReadFromTheServer() {
     for code in ["rateLimited", "invalid", "mismatch", "forbidden", "ownerMustClose", "failed"] {
         let error = AccountDeletionError.from(status: 400, body: Data(#"{"error":"\#(code)"}"#.utf8))

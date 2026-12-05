@@ -52,6 +52,13 @@ final class AccessibilityShots: XCTestCase {
         if app.buttons["Plus tard"].waitForExistence(timeout: 4) { app.buttons["Plus tard"].tap() }
         try shot("home-\(suffix)")
 
+        // Profile: role badge and card layout at AX5
+        app.buttons["profileButton"].tap()
+        XCTAssertTrue(app.buttons["Se déconnecter"].waitForExistence(timeout: 5) || app.staticTexts["Restaurant actif"].waitForExistence(timeout: 5))
+        try shot("profile-\(suffix)")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["cameraButton"].waitForExistence(timeout: 5))
+
         // Search with a query: the clear button (44 pt target)
         let search = app.textFields["searchField"]
         search.tap(); search.typeText("koki")

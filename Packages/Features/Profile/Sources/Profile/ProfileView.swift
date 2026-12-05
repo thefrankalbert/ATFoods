@@ -7,6 +7,7 @@ public struct ProfileView: View {
     @Bindable var store: ProfileStore
     let networking: any ATFNetworking
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var mailFallback = false
     /// nil when the user has a single restaurant (row hidden).
     let onSwitchRestaurant: (() -> Void)?
@@ -80,7 +81,10 @@ public struct ProfileView: View {
     // MARK: - Restaurant Card
 
     private var restaurantCard: some View {
-        HStack(spacing: 14) {
+        // Accessibility sizes: icon, texts and role stacked, so the name and the role badge each get the full width.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 14))
+        return layout {
             Image(systemName: "fork.knife")
                 .font(.title3)
                 .foregroundStyle(Color.atfText2)
@@ -92,9 +96,10 @@ public struct ProfileView: View {
                     .font(.atfBodyStr)
                     .foregroundStyle(Color.atfText1)
             }
-            Spacer()
+            if !dynamicTypeSize.isAccessibilitySize { Spacer() }
             ATFBadge(store.restaurant.role.displayName, kind: .soft)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .background(Color.atfField, in: RoundedRectangle(cornerRadius: 12))
         .padding(.horizontal, 16)

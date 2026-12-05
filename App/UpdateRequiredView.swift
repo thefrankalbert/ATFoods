@@ -1,11 +1,12 @@
 // App/UpdateRequiredView.swift
 import SwiftUI
 import DesignSystem
+import Networking
 
 /// This version is older than mobile_app_config.min_version: the backend may no longer understand it. Nothing else
 /// is reachable until the App Store update is installed.
 struct UpdateRequiredView: View {
-    let storeURL: URL?
+    let requirement: AppVersionRequirement
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -15,13 +16,15 @@ struct UpdateRequiredView: View {
             Text("Mise à jour requise")
                 .font(.atfHeadline)
                 .foregroundStyle(Color.atfText1)
-            Text("Cette version d'Atfood n'est plus prise en charge. Installez la dernière version depuis l'App Store pour continuer.")
+            Text(requirement.storeURL == nil
+                 ? "Cette version d'Atfood n'est plus prise en charge. Contactez le support Attabl pour obtenir la dernière version."
+                 : "Cette version d'Atfood n'est plus prise en charge. Installez la dernière version depuis l'App Store pour continuer.")
                 .font(.atfBody)
                 .foregroundStyle(Color.atfText2)
                 .multilineTextAlignment(.center)
             Spacer()
-            ATFButton("Mettre à jour", kind: .primary, fullWidth: true, disabled: storeURL == nil) {
-                if let storeURL { openURL(storeURL) }
+            ATFButton(requirement.storeURL == nil ? "Contacter le support" : "Mettre à jour", kind: .primary, fullWidth: true) {
+                openURL(requirement.updateURL)
             }
             .padding(.bottom, 32)
         }

@@ -21,12 +21,14 @@ public struct ATFBadge: View {
             }
             Text(label)
                 .font(.caption.weight(.medium))
+                .lineLimit(1)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 2)
         .background(background)
         .foregroundStyle(foreground)
         .clipShape(Capsule())
+        .fixedSize()   // a role name is never wrapped: the neighbouring text gives way
     }
 
     private var background: AnyShapeStyle {
