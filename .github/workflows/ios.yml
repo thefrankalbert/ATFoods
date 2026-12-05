@@ -23,7 +23,7 @@ jobs:
     env:
       LC_ALL: en_US.UTF-8
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Scan app, packages, tests and docs
         run: |
           # -I: text files only (screenshots and photos are binary)
@@ -45,7 +45,7 @@ jobs:
     env:
       LC_ALL: en_US.UTF-8
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: "SwiftLint (strict, custom rules forbid raw colors and fixed font sizes)"
         run: |
           command -v swiftlint >/dev/null || brew install swiftlint
@@ -61,7 +61,7 @@ jobs:
     runs-on: [self-hosted, atfood-mac]
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: OSV-Scanner on the pinned Swift dependencies (fails on any known vulnerability)
         run: |
           command -v osv-scanner >/dev/null || brew install osv-scanner
@@ -73,7 +73,7 @@ jobs:
     # The runner is slow (a first run was cut at 60 min): generous limit, UI tests live in their own job.
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Xcode on the runner
         run: xcodebuild -version
@@ -129,7 +129,7 @@ jobs:
     runs-on: [self-hosted, atfood-mac]
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Tuist (version pinned in mise.toml, mise installed on the Mac)
         run: |
