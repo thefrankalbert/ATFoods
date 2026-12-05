@@ -20,7 +20,7 @@ Clé utilisée par l'app : clé publique (publishable, `anon`). Tout passe par l
 |---|---|---|---|
 | `is_super_admin` | aucun | booléen | Compte opérateur de la plateforme (traité par le support, pas par l'app) |
 | `has_tenant_write_permission` | `p_tenant` (uuid texte), `p_perm` (`menu.edit`) | booléen | Cacher les établissements où la personne ne peut pas modifier le menu |
-| `delete_my_account` | aucun | `deleted`, `sole_owner:<nom>`, `group_owner`, autre (support) | Suppression du compte (guideline 5.1.1(v)). La refonte en cours (confirmation saisie, ré-authentification) est décrite dans la PR `fix/audit-app-security` |
+| `delete_my_account` | aucun | n/a | Plus exécutable par `authenticated` ni `anon` (REVOKE) : l'app ne l'appelle plus. La suppression passe par `POST /api/mobile/account-deletion` (jeton Bearer, confirmation saisie, MFA vérifiée côté serveur) qui répond `403 forbidden` si la dernière authentification (claim `amr`) date de plus de 5 minutes ; l'app propose alors de refaire la confirmation (ré-authentification) au lieu de « Contactez le support » |
 | `request_account_deletion` | aucun | `requested` | Demande tracée pour un propriétaire unique (traitée sous 30 jours) |
 
 ## Stockage

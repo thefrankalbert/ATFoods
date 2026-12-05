@@ -163,3 +163,20 @@ import Models
     #expect(!store.deleted)
     #expect(store.error == "Email ou mot de passe incorrect.")
 }
+
+@MainActor @Test func forbiddenAfterReauthenticationAsksToConfirmAgain() async {
+    // The mock refuses a restaurant it does not know with `forbidden`, like a stale proof on the server.
+    let owner = Restaurant.mocks[0]
+    let networking = MockNetworking(restaurants: [])
+    let store = AccountDeletionStore(restaurant: owner)
+    await store.load(networking: networking)
+    store.confirmation = owner.name
+    store.password = "x"
+    await store.submit(networking: networking)
+    #expect(!store.deleted)
+    #expect(!store.errorNeedsSupport)   // not "Contactez le support"
+    #expect(store.error?.contains("expiré") == true)
+    #expect(!store.signsOutWhenClosed(sessionRevoked: false))
+    store.password = "x"
+    #expect(store.canSubmit)   // can start the confirmation again
+}
