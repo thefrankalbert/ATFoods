@@ -2,6 +2,10 @@ import SwiftUI
 import WebKit
 import DesignSystem
 
+#if ATF_CAPTCHA_E2E && !DEBUG
+#error("ATF_CAPTCHA_E2E est reserve aux builds Debug")
+#endif
+
 /// What the captcha sheet gives back. `cancelled`: the user closed it. `failed`: the page could not be shown.
 public enum CaptchaResult: Equatable, Sendable {
     case token(String)

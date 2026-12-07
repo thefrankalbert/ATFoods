@@ -10,7 +10,7 @@ re-authentification avant suppression de compte). L'app l'obtient dans une feuil
   Pour une instance de test qui impose un captcha : `TUIST_REQUIRES_CAPTCHA=YES` avant `tuist generate`, ou
   `ATF_REQUIRES_CAPTCHA=YES` passe a `xcodebuild`. Un projet de staging sans captcha doit rester a `NO`.
 - Condition de compilation `ATF_CAPTCHA_E2E` (`OTHER_SWIFT_FLAGS=-DATF_CAPTCHA_E2E`, jamais posee par un schema) :
-  la feuille charge `http://127.0.0.1:3262/auth/mobile-captcha` et ne fait confiance qu'a cette origine.
+  la feuille charge `http://127.0.0.1:3262/auth/mobile-captcha` et ne fait confiance qu'a `https://attabl.com` ET a cette origine locale. La compilation echoue si le drapeau est pose hors Debug.
 
 ## Montage
 

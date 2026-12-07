@@ -44,6 +44,8 @@ Set these before `tuist generate`, or pass the same names without `TUIST_` to `x
 - `TUIST_SUPABASE_URL`: Supabase URL (a staging project or branch, never production)
 - `TUIST_SUPABASE_KEY`: its public (anon or publishable) key
 - `TUIST_ACCOUNT_DELETION_URL`: the matching dashboard's `/api/mobile/account-deletion`
+- `TUIST_REQUIRES_CAPTCHA`: `YES` if that instance enforces a captcha on password sign-ins (default `NO`). Without it a
+  password sign-in on such an instance fails with `captcha_failed` and no captcha sheet. See `docs/captcha-e2e.md`.
 
 On a physical iPhone, `127.0.0.1` is the phone itself: use the Mac's local IP address instead.
 
