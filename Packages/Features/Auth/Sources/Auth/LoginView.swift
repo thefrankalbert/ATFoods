@@ -11,6 +11,7 @@ public struct LoginView: View {
     let onSuccess: () -> Void
     /// Raw nonce of the Apple request in flight: Supabase checks it against the hash inside Apple's token.
     @State private var appleNonce = ""
+    @State private var showCaptcha = false
 
     /// Sign in with Apple needs the paid Apple Developer Program (entitlement) and the Apple provider on Supabase.
     /// Project.swift turns both the entitlement and this flag on together.
@@ -69,6 +70,7 @@ public struct LoginView: View {
             .padding(.horizontal, 24)
         }
         .scrollDismissesKeyboard(.interactively)
+        .captchaSheet(isPresented: $showCaptcha, onResult: captchaResult)
         // Opaque status bar area: with the keyboard up, the logo scrolled under the clock.
         .safeAreaInset(edge: .top, spacing: 0) {
             Color.atfBg.frame(height: 0).background(Color.atfBg.ignoresSafeArea(edges: .top))
@@ -181,9 +183,22 @@ public struct LoginView: View {
 
     private func signIn() {
         guard store.canSubmit, !store.isLoading else { return }
+        // The server asks a captcha for every password sign-in: the sheet gives the token, then the sign-in goes out.
+        if networking.requiresCaptcha { showCaptcha = true } else { signIn(captchaToken: "") }
+    }
+
+    private func signIn(captchaToken: String) {
         Task {
-            await store.signIn(networking: networking)
+            await store.signIn(networking: networking, captchaToken: captchaToken)
             if store.currentUser != nil { onSuccess() }
+        }
+    }
+
+    private func captchaResult(_ result: CaptchaResult) {
+        switch result {
+        case .token(let token): signIn(captchaToken: token)
+        case .cancelled: break
+        case .failed: store.error = UserMessage.captchaUnavailable
         }
     }
 

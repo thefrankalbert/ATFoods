@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+import Supabase
 @testable import Networking
 import Models
 
@@ -154,4 +155,12 @@ private let newPath = "tenant/dish-2.jpg"
     struct Row: Decodable { let images: StringList? }
     let rows = try JSONDecoder().decode([Row].self, from: Data(#"[{"images":{}},{"images":["a"]},{"images":null}]"#.utf8))
     #expect(rows.map { $0.images?.values ?? [] } == [[], ["a"], []])
+}
+
+@Test func captchaFailedFromTheServerGetsItsOwnFrenchMessage() {
+    let url = URL(string: "https://example.test/token")!
+    let response = HTTPURLResponse(url: url, statusCode: 400, httpVersion: nil, headerFields: nil)!
+    let error = AuthError.api(message: "captcha protection: request disallowed", errorCode: .captchaFailed,
+                              underlyingData: Data(), underlyingResponse: response)
+    #expect(UserMessage.from(error) == "La vérification de sécurité a échoué. Réessayez.")
 }

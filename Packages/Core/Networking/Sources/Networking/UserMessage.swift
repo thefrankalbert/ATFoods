@@ -14,6 +14,7 @@ public enum UserMessage {
         if let auth = error as? AuthError {
             switch auth.errorCode {
             case .invalidCredentials: return "Email ou mot de passe incorrect."
+            case .captchaFailed: return "La vérification de sécurité a échoué. Réessayez."
             case .mfaVerificationFailed, .mfaVerificationRejected:
                 return "Code incorrect. Vérifiez le code affiché par votre application d'authentification."
             case .mfaChallengeExpired: return "Code expiré. Saisissez le nouveau code affiché."
@@ -40,6 +41,9 @@ public enum UserMessage {
         }
         return "Une erreur est survenue. Réessayez."
     }
+
+    /// The captcha page could not be shown or loaded (offline, page unavailable): the sign-in was never sent.
+    public static let captchaUnavailable = "La vérification de sécurité n'a pas pu s'afficher. Vérifiez votre connexion et réessayez."
 
     public static func isOffline(_ error: Error) -> Bool {
         guard let url = error as? URLError else { return false }

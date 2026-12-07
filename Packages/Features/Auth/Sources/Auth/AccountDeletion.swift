@@ -65,7 +65,11 @@ import Networking
         method = await networking.reauthenticationMethod()
     }
 
-    public func submit(networking: any ATFNetworking, apple: (idToken: String, nonce: String)? = nil) async {
+    /// True when the next press of the main button signs in with the password, which needs a captcha token first.
+    public var needsCaptcha: Bool { method == .password && !needsCode }
+
+    public func submit(networking: any ATFNetworking, apple: (idToken: String, nonce: String)? = nil,
+                       captchaToken: String = "") async {
         guard isConfirmed, !isWorking, !sessionEnded, let method else { return }
         isWorking = true
         defer { isWorking = false }
@@ -78,7 +82,7 @@ import Networking
             } else {
                 let proof: ReauthenticationProof
                 switch method {
-                case .password: proof = .password(password)
+                case .password: proof = .password(password, captchaToken: captchaToken)
                 case .google: proof = .google
                 case .apple:
                     guard let apple else { return }
@@ -119,6 +123,7 @@ public struct AccountDeletionView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var appleNonce = ""
+    @State private var showCaptcha = false
 
     public init(store: AccountDeletionStore, networking: any ATFNetworking, onDeleted: @escaping () -> Void) {
         self.store = store
@@ -202,7 +207,12 @@ public struct AccountDeletionView: View {
                             .disabled(!store.isConfirmed || store.isWorking)
                     } else {
                         Button(role: .destructive) {
-                            Task { await store.submit(networking: networking) }
+                            // Password re-authentication needs a captcha token first, like the sign-in.
+                            if store.needsCaptcha && networking.requiresCaptcha {
+                                showCaptcha = true
+                            } else {
+                                Task { await store.submit(networking: networking) }
+                            }
                         } label: {
                             HStack {
                                 Text(store.isWorking ? "Suppression…" : confirmTitle)
@@ -223,6 +233,7 @@ public struct AccountDeletionView: View {
             }
         }
         .interactiveDismissDisabled(store.isWorking)
+        .captchaSheet(isPresented: $showCaptcha, onResult: captchaResult)
         .privacyVeil()   // a sheet draws above the root view's veil
         .task { await store.load(networking: networking) }
         .onChange(of: store.deleted) { _, deleted in if deleted { onDeleted() } }
@@ -246,6 +257,14 @@ public struct AccountDeletionView: View {
             "Les plats et photos des restaurants restent en ligne.",
             "Ça ne s'annule pas. Pour revenir, il faudra un nouveau compte.",
         ]
+    }
+
+    private func captchaResult(_ result: CaptchaResult) {
+        switch result {
+        case .token(let token): Task { await store.submit(networking: networking, captchaToken: token) }
+        case .cancelled: break
+        case .failed: store.error = UserMessage.captchaUnavailable
+        }
     }
 
     private func prepareApple(_ request: ASAuthorizationAppleIDRequest) {
