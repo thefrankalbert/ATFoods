@@ -40,6 +40,12 @@ public struct SupabaseNetworking: ATFNetworking {
     /// `accountDeletionURL`: the web service of the same environment (a local Supabase token means nothing to attabl.com).
     /// `requiresCaptcha`: false on a stack without captcha (the local one), so the sheet is not shown for nothing.
     public init(url: URL, anonKey: String, accountDeletionURL: URL, requiresCaptcha: Bool = true) {
+        self.init(url: url, anonKey: anonKey, accountDeletionURL: accountDeletionURL, requiresCaptcha: requiresCaptcha,
+                  authStorage: nil)
+    }
+
+    /// `authStorage`: tests only (no keychain in a package test run); nil = the SDK's keychain storage.
+    init(url: URL, anonKey: String, accountDeletionURL: URL, requiresCaptcha: Bool, authStorage: (any AuthLocalStorage)?) {
         self.requiresCaptcha = requiresCaptcha
         // 20 s without data = failure: a dead network shows an error instead of a minute-long spinner.
         let config = URLSessionConfiguration.default
@@ -50,7 +56,8 @@ public struct SupabaseNetworking: ATFNetworking {
             supabaseURL: url,
             supabaseKey: anonKey,
             options: SupabaseClientOptions(
-                auth: .init(emitLocalSessionAsInitialSession: true),
+                auth: authStorage.map { .init(storage: $0, emitLocalSessionAsInitialSession: true) }
+                    ?? .init(emitLocalSessionAsInitialSession: true),
                 global: .init(session: session)
             )
         )

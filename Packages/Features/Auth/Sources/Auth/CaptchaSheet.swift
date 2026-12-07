@@ -1,7 +1,6 @@
 import SwiftUI
 import WebKit
 import DesignSystem
-import Networking
 
 /// What the captcha sheet gives back. `cancelled`: the user closed it. `failed`: the page could not be shown.
 public enum CaptchaResult: Equatable, Sendable {
@@ -13,12 +12,20 @@ public enum CaptchaResult: Equatable, Sendable {
 /// The captcha page of the web dashboard and the rules for trusting what it sends. Pure, so they are unit tested.
 enum CaptchaPage {
     /// Fixed on purpose: no setting, no launch argument, no environment variable can point the sheet elsewhere.
-    static let url = URL(string: "https://attabl.com/mobile/captcha")!
+    #if ATF_CAPTCHA_E2E
+    // Test-only build (never a scheme of the project): the page served by the local web build.
+    static let url = URL(string: "http://127.0.0.1:3262/auth/mobile-captcha")!
+    #else
+    static let url = URL(string: "https://attabl.com/auth/mobile-captcha")!
+    #endif
     /// The page posts the Turnstile token to `window.webkit.messageHandlers.attablCaptcha`.
     static let handlerName = "attablCaptcha"
     static let maxTokenLength = 4096
 
     static func isTrusted(_ url: URL?) -> Bool {
+        #if ATF_CAPTCHA_E2E
+        if url?.scheme == "http", url?.host == "127.0.0.1", url?.port == 3262 { return true }
+        #endif
         guard let url, url.scheme == "https", url.host?.lowercased() == "attabl.com" else { return false }
         return url.port == nil || url.port == 443
     }
@@ -28,6 +35,18 @@ enum CaptchaPage {
         guard isMainFrame, isTrusted(frameURL), let token = body as? String,
               !token.isEmpty, token.count <= maxTokenLength else { return nil }
         return token
+    }
+}
+
+/// One result per sheet: whichever of "Annuler" and the token comes first wins, the other is ignored.
+@MainActor
+final class CaptchaOnce {
+    private var delivered = false
+
+    func deliver(_ result: CaptchaResult, to handler: (CaptchaResult) -> Void) {
+        guard !delivered else { return }
+        delivered = true
+        handler(result)
     }
 }
 
@@ -45,18 +64,19 @@ extension View {
 
 private struct CaptchaSheet: View {
     let onResult: (CaptchaResult) -> Void
+    @State private var once = CaptchaOnce()
 
     var body: some View {
         NavigationStack {
             ZStack {
                 ProgressView()   // covered by the page as soon as it paints
-                CaptchaWebView(onResult: onResult)
+                CaptchaWebView { result in once.deliver(result, to: onResult) }
             }
             .navigationTitle("Vérification de sécurité")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annuler") { onResult(.cancelled) }
+                    Button("Annuler") { once.deliver(.cancelled, to: onResult) }
                 }
             }
         }

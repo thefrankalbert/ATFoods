@@ -185,13 +185,13 @@ import Models
 // MARK: - Captcha
 
 @Test func captchaPageIsFixedToTheDashboardDomain() {
-    #expect(CaptchaPage.url.absoluteString == "https://attabl.com/mobile/captcha")
+    #expect(CaptchaPage.url.absoluteString == "https://attabl.com/auth/mobile-captcha")
     #expect(CaptchaPage.isTrusted(CaptchaPage.url))
-    #expect(CaptchaPage.isTrusted(URL(string: "https://attabl.com:443/mobile/captcha")))
+    #expect(CaptchaPage.isTrusted(URL(string: "https://attabl.com:443/auth/mobile-captcha")))
 }
 
 @Test func captchaPageRefusesOtherOrigins() {
-    for raw in ["http://attabl.com/mobile/captcha", "https://evil.com/mobile/captcha", "https://attabl.com.evil.com/",
+    for raw in ["http://attabl.com/auth/mobile-captcha", "https://evil.com/auth/mobile-captcha", "https://attabl.com.evil.com/",
                 "https://www.attabl.com/", "https://restaurant.attabl.com/", "https://attabl.com@evil.com/",
                 "https://attabl.com:8443/", "about:blank", "file:///tmp/x"] {
         #expect(!CaptchaPage.isTrusted(URL(string: raw)), "\(raw)")
@@ -225,6 +225,21 @@ import Models
     #expect(!MockNetworking().requiresCaptcha)   // UI tests tap "Se connecter" and expect to land signed in
 }
 
-@Test func captchaMessagesAreFrenchAndNeverMentionTheToken() {
+@MainActor @Test func cancelAndTokenGiveOneResultOnly() {
+    var results: [CaptchaResult] = []
+    let once = CaptchaOnce()
+    once.deliver(.cancelled) { results.append($0) }
+    once.deliver(.token("arrive-trop-tard")) { results.append($0) }
+    once.deliver(.failed) { results.append($0) }
+    #expect(results == [.cancelled])
+
+    var other: [CaptchaResult] = []
+    let tokenFirst = CaptchaOnce()
+    tokenFirst.deliver(.token("0.abc")) { other.append($0) }
+    tokenFirst.deliver(.cancelled) { other.append($0) }
+    #expect(other == [.token("0.abc")])
+}
+
+@Test func captchaUnavailableMessageIsFrench() {
     #expect(UserMessage.captchaUnavailable.hasPrefix("La vérification de sécurité"))
 }

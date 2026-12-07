@@ -164,3 +164,41 @@ private let newPath = "tenant/dish-2.jpg"
                               underlyingData: Data(), underlyingResponse: response)
     #expect(UserMessage.from(error) == "La vérification de sécurité a échoué. Réessayez.")
 }
+
+/// Live check against a GoTrue that enforces the captcha (local test stack, Cloudflare test secret). Skipped without
+/// ATF_E2E_AUTH_URL, ATF_E2E_ANON_KEY, ATF_E2E_EMAIL and ATF_E2E_PASSWORD (set them with the TEST_RUNNER_ prefix).
+@Test(.enabled(if: ProcessInfo.processInfo.environment["ATF_E2E_AUTH_URL"] != nil))
+func passwordSignInAndReauthenticationNeedTheCaptchaToken() async throws {
+    let env = ProcessInfo.processInfo.environment
+    let networking = SupabaseNetworking(
+        url: URL(string: env["ATF_E2E_AUTH_URL"]!)!, anonKey: env["ATF_E2E_ANON_KEY"]!,
+        accountDeletionURL: URL(string: "http://127.0.0.1:9/none")!, requiresCaptcha: true, authStorage: MemoryStorage())
+    let email = env["ATF_E2E_EMAIL"]!, password = env["ATF_E2E_PASSWORD"]!
+    let token = "XXXX.DUMMY.TOKEN.XXXX"   // accepted by Cloudflare's "always passes" test secret
+
+    // Witness: without a token the server refuses, for both calls.
+    do {
+        _ = try await networking.signIn(email: email, password: password, captchaToken: "")
+        Issue.record("sign-in without a token must be refused")
+    } catch {
+        #expect(UserMessage.from(error) == "La vérification de sécurité a échoué. Réessayez.", "\(error)")
+    }
+    // With a token: signed in, then the re-authentication (same call as before an account deletion) also passes.
+    _ = try await networking.signIn(email: email, password: password, captchaToken: token)
+    do {
+        _ = try await networking.reauthenticate(.password(password, captchaToken: ""))
+        Issue.record("re-authentication without a token must be refused")
+    } catch {
+        #expect(UserMessage.from(error) == "La vérification de sécurité a échoué. Réessayez.", "\(error)")
+    }
+    #expect(try await networking.reauthenticate(.password(password, captchaToken: token)))
+}
+
+/// Session kept in memory: the package test run has no keychain.
+private final class MemoryStorage: AuthLocalStorage, @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: [String: Data] = [:]
+    func store(key: String, value: Data) throws { lock.withLock { values[key] = value } }
+    func retrieve(key: String) throws -> Data? { lock.withLock { values[key] } }
+    func remove(key: String) throws { lock.withLock { values[key] = nil } }
+}
