@@ -184,10 +184,10 @@ public struct LoginView: View {
     private func signIn() {
         guard store.canSubmit, !store.isLoading else { return }
         // The server asks a captcha for every password sign-in: the sheet gives the token, then the sign-in goes out.
-        if networking.requiresCaptcha { showCaptcha = true } else { signIn(captchaToken: "") }
+        if networking.requiresCaptcha { showCaptcha = true } else { signIn(captchaToken: nil) }
     }
 
-    private func signIn(captchaToken: String) {
+    private func signIn(captchaToken: String?) {
         Task {
             await store.signIn(networking: networking, captchaToken: captchaToken)
             if store.currentUser != nil { onSuccess() }

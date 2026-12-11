@@ -39,7 +39,7 @@ public struct SupabaseNetworking: ATFNetworking {
 
     /// `accountDeletionURL`: the web service of the same environment (a local Supabase token means nothing to attabl.com).
     /// `requiresCaptcha`: false on a stack without captcha (the local one), so the sheet is not shown for nothing.
-    public init(url: URL, anonKey: String, accountDeletionURL: URL, requiresCaptcha: Bool = true) {
+    public init(url: URL, anonKey: String, accountDeletionURL: URL, requiresCaptcha: Bool) {
         self.init(url: url, anonKey: anonKey, accountDeletionURL: accountDeletionURL, requiresCaptcha: requiresCaptcha,
                   authStorage: nil)
     }
@@ -65,7 +65,7 @@ public struct SupabaseNetworking: ATFNetworking {
 
     // MARK: - Auth
 
-    public func signIn(email: String, password: String, captchaToken: String) async throws -> AppUser {
+    public func signIn(email: String, password: String, captchaToken: String?) async throws -> AppUser {
         let session = try await client.auth.signIn(email: email, password: password, captchaToken: captchaToken)
         return await resolveUser(session.user)
     }

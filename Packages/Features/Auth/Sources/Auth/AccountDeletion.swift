@@ -69,7 +69,7 @@ import Networking
     public var needsCaptcha: Bool { method == .password && !needsCode }
 
     public func submit(networking: any ATFNetworking, apple: (idToken: String, nonce: String)? = nil,
-                       captchaToken: String = "") async {
+                       captchaToken: String? = nil) async {
         guard isConfirmed, !isWorking, !sessionEnded, let method else { return }
         isWorking = true
         defer { isWorking = false }

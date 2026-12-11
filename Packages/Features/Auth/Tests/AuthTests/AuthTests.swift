@@ -243,3 +243,26 @@ import Models
 @Test func captchaUnavailableMessageIsFrench() {
     #expect(UserMessage.captchaUnavailable.hasPrefix("La vérification de sécurité"))
 }
+
+@Test func captchaNavigationPolicy() {
+    let page = CaptchaPage.url
+    #expect(CaptchaPage.allowsNavigation(targetIsMainFrame: true, url: page))
+    #expect(!CaptchaPage.allowsNavigation(targetIsMainFrame: true, url: URL(string: "https://evil.com/")))   // main frame leaves attabl.com
+    #expect(!CaptchaPage.allowsNavigation(targetIsMainFrame: nil, url: page))                                // new window
+    #expect(CaptchaPage.allowsNavigation(targetIsMainFrame: false, url: URL(string: "https://challenges.cloudflare.com/")))   // widget frame
+}
+
+@Test func captchaPageErrorsAndOwnCancellation() {
+    #expect(CaptchaPage.isErrorStatus(404))
+    #expect(CaptchaPage.isErrorStatus(503))
+    #expect(!CaptchaPage.isErrorStatus(200))
+    #expect(!CaptchaPage.isErrorStatus(304))
+    #expect(CaptchaPage.isOurOwnCancellation(URLError(.cancelled)))
+    #expect(!CaptchaPage.isOurOwnCancellation(URLError(.notConnectedToInternet)))
+    #expect(!CaptchaPage.isOurOwnCancellation(CocoaError(.fileNoSuchFile)))
+}
+
+@Test func captchaSheetGivesUpAfterItSaysSoAndNeverEarlier() {
+    #expect(CaptchaPage.stallDelay > .zero)
+    #expect(CaptchaPage.giveUpDelay > CaptchaPage.stallDelay)
+}

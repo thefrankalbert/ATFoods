@@ -1,12 +1,13 @@
 # Captcha de connexion : test de bout en bout en local
 
-Le projet Supabase de production exige un jeton Turnstile pour `grant_type=password` (connexion et
-re-authentification avant suppression de compte). L'app l'obtient dans une feuille qui charge
+Quand le captcha sera activé sur le projet Supabase de production (pas encore fait, voir le README), le serveur exigera
+un jeton Turnstile pour `grant_type=password` (connexion et re-authentification avant suppression de compte).
+L'app l'obtient dans une feuille qui charge
 `https://attabl.com/auth/mobile-captcha`.
 
 ## Configuration de build
 
-- `ATF_REQUIRES_CAPTCHA` (Project.swift) : `YES` en Release, `NO` en Debug (pile locale sans captcha, tests).
+- `ATF_REQUIRES_CAPTCHA` (Project.swift) : `NO` en Release tant que le captcha n'est pas activé en production (puis `YES`), `NO` en Debug (pile locale sans captcha, tests).
   Pour une instance de test qui impose un captcha : `TUIST_REQUIRES_CAPTCHA=YES` avant `tuist generate`, ou
   `ATF_REQUIRES_CAPTCHA=YES` passe a `xcodebuild`. Un projet de staging sans captcha doit rester a `NO`.
 - Condition de compilation `ATF_CAPTCHA_E2E` (`OTHER_SWIFT_FLAGS=-DATF_CAPTCHA_E2E`, jamais posée par un schema) :

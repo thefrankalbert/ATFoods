@@ -178,7 +178,7 @@ func passwordSignInAndReauthenticationNeedTheCaptchaToken() async throws {
 
     // Witness: without a token the server refuses, for both calls.
     do {
-        _ = try await networking.signIn(email: email, password: password, captchaToken: "")
+        _ = try await networking.signIn(email: email, password: password, captchaToken: nil)
         Issue.record("sign-in without a token must be refused")
     } catch {
         #expect(UserMessage.from(error) == "La vérification de sécurité a échoué. Réessayez.", "\(error)")
@@ -186,7 +186,7 @@ func passwordSignInAndReauthenticationNeedTheCaptchaToken() async throws {
     // With a token: signed in, then the re-authentication (same call as before an account deletion) also passes.
     _ = try await networking.signIn(email: email, password: password, captchaToken: token)
     do {
-        _ = try await networking.reauthenticate(.password(password, captchaToken: ""))
+        _ = try await networking.reauthenticate(.password(password, captchaToken: nil))
         Issue.record("re-authentication without a token must be refused")
     } catch {
         #expect(UserMessage.from(error) == "La vérification de sécurité a échoué. Réessayez.", "\(error)")

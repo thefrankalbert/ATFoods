@@ -4,8 +4,8 @@ import Models
 public protocol ATFNetworking: Sendable {
     // Auth
     /// `captchaToken`: Turnstile token from the captcha sheet (the server refuses a password sign-in without one when
-    /// `requiresCaptcha`). Never logged, never stored.
-    func signIn(email: String, password: String, captchaToken: String) async throws -> AppUser
+    /// `requiresCaptcha`; nil when it does not). Never logged, never stored.
+    func signIn(email: String, password: String, captchaToken: String?) async throws -> AppUser
     /// Whether the backend asks for a captcha on password sign-ins. false: the mock and the local stack (no captcha).
     var requiresCaptcha: Bool { get }
     /// Google in the system sign-in sheet: the same Google account as on the Attabl dashboard.
@@ -64,7 +64,6 @@ public protocol ATFNetworking: Sendable {
 
 public extension ATFNetworking {
     func signedOutEvents() -> AsyncStream<Void> { AsyncStream { $0.finish() } }
-    var requiresCaptcha: Bool { true }
 }
 
 public enum ReauthenticationMethod: Equatable, Sendable {
@@ -75,7 +74,7 @@ public enum ReauthenticationMethod: Equatable, Sendable {
 
 public enum ReauthenticationProof: Sendable {
     /// Password and the captcha token of this attempt (the server asks one for every password sign-in).
-    case password(String, captchaToken: String)
+    case password(String, captchaToken: String?)
     case google
     /// Identity token from Sign in with Apple and the raw nonce hashed into its request.
     case apple(idToken: String, nonce: String)

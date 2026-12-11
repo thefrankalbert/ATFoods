@@ -2,8 +2,8 @@ import XCTest
 
 /// Password sign-in against a GoTrue that ENFORCES the captcha (local test stack, Cloudflare test secret), with the web
 /// captcha page served locally. Needs a build made with ATF_CAPTCHA_E2E (see docs/captcha-e2e.md); skipped otherwise:
-///   TEST_RUNNER_ATF_E2E_EMAIL=… TEST_RUNNER_ATF_E2E_PASSWORD=… TEST_RUNNER_ATF_E2E_MODE=sheet|nosheet
-///   xcodebuild test … -only-testing:ATFoodUITests/CaptchaE2ETest
+///   TEST_RUNNER_ATF_E2E_EMAIL=... TEST_RUNNER_ATF_E2E_PASSWORD=... TEST_RUNNER_ATF_E2E_MODE=sheet|nosheet
+///   xcodebuild test ... -only-testing:ATFoodUITests/CaptchaE2ETest
 /// `sheet`: build with ATF_REQUIRES_CAPTCHA=YES, the sheet must open, get a token and close.
 /// `nosheet` (witness): build with ATF_REQUIRES_CAPTCHA=NO, the server must refuse the sign-in without a token.
 final class CaptchaE2ETest: XCTestCase {
@@ -34,7 +34,11 @@ final class CaptchaE2ETest: XCTestCase {
             // Turnstile test key: the token comes by itself, the sheet closes, the sign-in goes out with it.
             let gone = NSPredicate(format: "exists == false")
             wait(for: [expectation(for: gone, evaluatedWith: sheet)], timeout: 40)
-            sleep(4)   // the sign-in request and its answer
+            // The sign-in request and its answer: the login screen leaves, or the refusal shows up.
+            let answered = Date().addingTimeInterval(15)
+            while app.buttons["Se connecter"].exists, !refused.exists, Date() < answered {
+                _ = refused.waitForExistence(timeout: 0.5)
+            }
             attach(app, "after-sheet")
             XCTAssertFalse(refused.exists, "The server refused the sign-in: the token did not get through")
             XCTAssertFalse(app.staticTexts["Email ou mot de passe incorrect."].exists)

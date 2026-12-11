@@ -28,9 +28,9 @@ public final class AuthStore {
     /// Login is pointless (and the error misleading) until both fields are filled.
     public var canSubmit: Bool { trimmedEmail.contains("@") && !password.isEmpty }
 
-    /// `captchaToken`: from the captcha sheet (empty when the backend asks for none, see `ATFNetworking.requiresCaptcha`).
+    /// `captchaToken`: from the captcha sheet (nil when the backend asks for none, see `ATFNetworking.requiresCaptcha`).
     /// Used for this one attempt only, never kept.
-    public func signIn(networking: any ATFNetworking, captchaToken: String) async {
+    public func signIn(networking: any ATFNetworking, captchaToken: String?) async {
         // Autofill / QuickType often adds a trailing space: never let it fail a valid login.
         let email = trimmedEmail, password = password
         await signIn(.password, networking: networking) {

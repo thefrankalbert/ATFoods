@@ -20,7 +20,7 @@ public final class MockNetworking: ATFNetworking {
 
     public var requiresCaptcha: Bool { false }   // UI tests and previews never open the web captcha
 
-    public func signIn(email: String, password: String, captchaToken: String) async throws -> AppUser {
+    public func signIn(email: String, password: String, captchaToken: String?) async throws -> AppUser {
         try await Task.sleep(for: .milliseconds(700))
         guard email.contains("@"), !password.isEmpty else { throw ATFError.invalidCredentials }
         return AppUser.mock
