@@ -17,11 +17,17 @@ let debugBackend: SettingsDictionary = [
     // Web dashboard started by attabl-saas scripts/run-journeys-local.sh (port 3100).
     "ATF_ACCOUNT_DELETION_URL": .string(Environment.accountDeletionUrl.getString(
         default: "http://127.0.0.1:3100/api/mobile/account-deletion")),
+    // The local stack has no captcha. YES (TUIST_REQUIRES_CAPTCHA, or ATF_REQUIRES_CAPTCHA=YES to xcodebuild) only for
+    // a test instance that enforces one: password sign-ins then open the captcha sheet.
+    "ATF_REQUIRES_CAPTCHA": .string(Environment.requiresCaptcha.getString(default: "NO")),
 ]
 let releaseBackend: SettingsDictionary = [
     "SUPABASE_URL": "https://nqufpobuozrzwpeijkxt.supabase.co",
     "SUPABASE_KEY": "sb_publishable_fQdI_8_7tppUUK0wiiIspQ_fj1M7Iux",
     "ATF_ACCOUNT_DELETION_URL": "https://attabl.com/api/mobile/account-deletion",
+    // NO until the owner has pasted the Turnstile secret in Supabase and the TestFlight trial is done (README, "Activer le
+    // captcha en production"). Then YES: the server will enforce Turnstile on password sign-ins and the app must show the sheet.
+    "ATF_REQUIRES_CAPTCHA": "NO",
 ]
 
 let project = Project(
@@ -95,6 +101,7 @@ let project = Project(
                 "ATFSupabaseURL": .string("$(SUPABASE_URL)"),
                 "ATFSupabaseKey": .string("$(SUPABASE_KEY)"),
                 "ATFAccountDeletionURL": .string("$(ATF_ACCOUNT_DELETION_URL)"),
+                "ATFRequiresCaptcha": .string("$(ATF_REQUIRES_CAPTCHA)"),
                 "ATFSignInWithApple": .boolean(signInWithApple),
             ]),
             sources: ["App/**"],

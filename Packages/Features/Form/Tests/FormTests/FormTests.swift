@@ -14,7 +14,8 @@ private final class FlakyNetworking: ATFNetworking, @unchecked Sendable {
     var created: Int { lock.withLock { _created } }
     var uploads: Int { lock.withLock { _uploads } }
 
-    func signIn(email: String, password: String) async throws -> AppUser { AppUser.mock }
+    var requiresCaptcha: Bool { false }
+    func signIn(email: String, password: String, captchaToken: String?) async throws -> AppUser { AppUser.mock }
     func signInWithGoogle() async throws -> AppUser? { AppUser.mock }
     func signInWithApple(idToken: String, nonce: String) async throws -> AppUser { AppUser.mock }
     func restoreSession() async -> AppUser? { nil }

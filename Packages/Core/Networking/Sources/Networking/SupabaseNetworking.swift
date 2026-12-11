@@ -20,6 +20,7 @@ public struct SupabaseNetworking: ATFNetworking {
     private let client: SupabaseClient
     private let session: URLSession
     private let accountDeletionURL: URL
+    public let requiresCaptcha: Bool
     private static let bucket = "menu-items"
 
     /// Storage sometimes answers a one-off 5xx (seen: 520): try once more before showing an error.
@@ -37,7 +38,15 @@ public struct SupabaseNetworking: ATFNetworking {
     }
 
     /// `accountDeletionURL`: the web service of the same environment (a local Supabase token means nothing to attabl.com).
-    public init(url: URL, anonKey: String, accountDeletionURL: URL) {
+    /// `requiresCaptcha`: false on a stack without captcha (the local one), so the sheet is not shown for nothing.
+    public init(url: URL, anonKey: String, accountDeletionURL: URL, requiresCaptcha: Bool) {
+        self.init(url: url, anonKey: anonKey, accountDeletionURL: accountDeletionURL, requiresCaptcha: requiresCaptcha,
+                  authStorage: nil)
+    }
+
+    /// `authStorage`: tests only (no keychain in a package test run); nil = the SDK's keychain storage.
+    init(url: URL, anonKey: String, accountDeletionURL: URL, requiresCaptcha: Bool, authStorage: (any AuthLocalStorage)?) {
+        self.requiresCaptcha = requiresCaptcha
         // 20 s without data = failure: a dead network shows an error instead of a minute-long spinner.
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 20
@@ -47,7 +56,8 @@ public struct SupabaseNetworking: ATFNetworking {
             supabaseURL: url,
             supabaseKey: anonKey,
             options: SupabaseClientOptions(
-                auth: .init(emitLocalSessionAsInitialSession: true),
+                auth: authStorage.map { .init(storage: $0, emitLocalSessionAsInitialSession: true) }
+                    ?? .init(emitLocalSessionAsInitialSession: true),
                 global: .init(session: session)
             )
         )
@@ -55,8 +65,8 @@ public struct SupabaseNetworking: ATFNetworking {
 
     // MARK: - Auth
 
-    public func signIn(email: String, password: String) async throws -> AppUser {
-        let session = try await client.auth.signIn(email: email, password: password)
+    public func signIn(email: String, password: String, captchaToken: String?) async throws -> AppUser {
+        let session = try await client.auth.signIn(email: email, password: password, captchaToken: captchaToken)
         return await resolveUser(session.user)
     }
 
@@ -139,9 +149,9 @@ public struct SupabaseNetworking: ATFNetworking {
         guard let current = client.auth.currentUser else { throw SupabaseNetworkingError.notAllowed }
         let user: User
         switch proof {
-        case .password(let password):
+        case .password(let password, let captchaToken):
             // The account's own email: this can only sign the same account in again.
-            user = try await client.auth.signIn(email: current.email ?? "", password: password).user
+            user = try await client.auth.signIn(email: current.email ?? "", password: password, captchaToken: captchaToken).user
         case .google:
             do {
                 // Same Google account preselected, account chooser forced, no shared Safari cookie: a real choice,

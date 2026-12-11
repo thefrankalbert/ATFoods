@@ -44,8 +44,26 @@ Set these before `tuist generate`, or pass the same names without `TUIST_` to `x
 - `TUIST_SUPABASE_URL`: Supabase URL (a staging project or branch, never production)
 - `TUIST_SUPABASE_KEY`: its public (anon or publishable) key
 - `TUIST_ACCOUNT_DELETION_URL`: the matching dashboard's `/api/mobile/account-deletion`
+- `TUIST_REQUIRES_CAPTCHA`: `YES` if that instance enforces a captcha on password sign-ins (default `NO`). Without it a
+  password sign-in on such an instance fails with `captcha_failed` and no captcha sheet. See `docs/captcha-e2e.md`.
 
 On a physical iPhone, `127.0.0.1` is the phone itself: use the Mac's local IP address instead.
+
+## Activer le captcha en production
+
+Le build Release a `ATF_REQUIRES_CAPTCHA=NO` (Project.swift, `releaseBackend`) : l'app n'ouvre pas la feuille de
+vérification et envoie la connexion sans jeton. Tant que le captcha n'est pas actif côté Supabase, c'est le bon réglage
+(la feuille n'apporterait qu'un point de panne de plus). Le passage à `YES` est un geste du propriétaire, dans cet ordre :
+
+1. Supabase, projet `nqufpobuozrzwpeijkxt` : Authentication > Attack Protection > activer le captcha, fournisseur
+   Turnstile, coller la clé secrète Turnstile de `attabl.com`.
+2. Dans Project.swift, `releaseBackend` : `"ATF_REQUIRES_CAPTCHA": "YES"`, puis un nouveau build Release.
+3. Essai réel sur iPhone en TestFlight : connexion e-mail (la feuille s'ouvre, le widget se résout, la connexion passe)
+   et suppression de compte avec mot de passe. Ne pas publier sans cet essai : le widget n'a jamais été vu dans une
+   WKWebView réelle.
+
+Les deux premiers points vont ensemble : le serveur exigeant le jeton avec une app en `NO` bloque toutes les connexions
+par e-mail ; l'app en `YES` avec un serveur sans captcha fonctionne mais ouvre une feuille inutile.
 
 ## Tests
 

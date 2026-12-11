@@ -18,7 +18,9 @@ public final class MockNetworking: ATFNetworking {
 
     public static let validSecondFactorCode = "123456"
 
-    public func signIn(email: String, password: String) async throws -> AppUser {
+    public var requiresCaptcha: Bool { false }   // UI tests and previews never open the web captcha
+
+    public func signIn(email: String, password: String, captchaToken: String?) async throws -> AppUser {
         try await Task.sleep(for: .milliseconds(700))
         guard email.contains("@"), !password.isEmpty else { throw ATFError.invalidCredentials }
         return AppUser.mock
@@ -48,7 +50,7 @@ public final class MockNetworking: ATFNetworking {
 
     public func reauthenticate(_ proof: ReauthenticationProof) async throws -> Bool {
         try await Task.sleep(for: .milliseconds(300))
-        if case .password(let password) = proof, password.isEmpty { throw ATFError.invalidCredentials }
+        if case .password(let password, _) = proof, password.isEmpty { throw ATFError.invalidCredentials }
         return true
     }
 

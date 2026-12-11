@@ -5,7 +5,8 @@ import Networking
 @testable import Drafts
 
 private final class FailingDelete: ATFNetworking, @unchecked Sendable {
-    func signIn(email: String, password: String) async throws -> AppUser { AppUser.mock }
+    var requiresCaptcha: Bool { false }
+    func signIn(email: String, password: String, captchaToken: String?) async throws -> AppUser { AppUser.mock }
     func signInWithGoogle() async throws -> AppUser? { AppUser.mock }
     func signInWithApple(idToken: String, nonce: String) async throws -> AppUser { AppUser.mock }
     func restoreSession() async -> AppUser? { nil }

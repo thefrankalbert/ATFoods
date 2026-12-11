@@ -68,7 +68,7 @@ struct RootView: View {
         if Env.isUITesting { return MockNetworking() }   // mock is not compiled in Release
         #endif
         return SupabaseNetworking(url: Env.supabaseURL, anonKey: Env.supabaseAnonKey,
-                                  accountDeletionURL: Env.accountDeletionURL)
+                                  accountDeletionURL: Env.accountDeletionURL, requiresCaptcha: Env.requiresCaptcha)
     }()
     @Environment(\.scenePhase) private var scenePhase
     /// Set when this version is older than the minimum in mobile_app_config: blocks the whole app.

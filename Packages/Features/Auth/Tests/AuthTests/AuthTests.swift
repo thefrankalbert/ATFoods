@@ -1,4 +1,5 @@
 import Testing
+import Foundation
 import Networking
 import Models
 @testable import ATFAuth
@@ -7,7 +8,7 @@ import Models
     let store = AuthStore()
     store.email = "pas-un-email"
     store.password = ""
-    await store.signIn(networking: MockNetworking())
+    await store.signIn(networking: MockNetworking(), captchaToken: "jeton")
     #expect(store.currentUser == nil)
     #expect(store.error == "Email ou mot de passe incorrect.")
 }
@@ -16,7 +17,7 @@ import Models
     let store = AuthStore()
     store.email = "chef@resto.cm"
     store.password = String(repeating: "a", count: 8)   // any non-empty value passes the mock
-    await store.signIn(networking: MockNetworking())
+    await store.signIn(networking: MockNetworking(), captchaToken: "jeton")
     #expect(store.currentUser != nil)
     #expect(!store.restaurants.isEmpty)
 }
@@ -36,7 +37,7 @@ import Models
     let store = AuthStore()
     store.email = "chef@resto.cm"
     store.password = "secret"
-    await store.signIn(networking: networking)
+    await store.signIn(networking: networking, captchaToken: "jeton")
     #expect(store.awaitingSecondFactor)
     #expect(store.currentUser == nil)
     #expect(store.restaurants.isEmpty)
@@ -179,4 +180,89 @@ import Models
     #expect(!store.signsOutWhenClosed(sessionRevoked: false))
     store.password = "x"
     #expect(store.canSubmit)   // can start the confirmation again
+}
+
+// MARK: - Captcha
+
+@Test func captchaPageIsFixedToTheDashboardDomain() {
+    #expect(CaptchaPage.url.absoluteString == "https://attabl.com/auth/mobile-captcha")
+    #expect(CaptchaPage.isTrusted(CaptchaPage.url))
+    #expect(CaptchaPage.isTrusted(URL(string: "https://attabl.com:443/auth/mobile-captcha")))
+}
+
+@Test func captchaPageRefusesOtherOrigins() {
+    for raw in ["http://attabl.com/auth/mobile-captcha", "https://evil.com/auth/mobile-captcha", "https://attabl.com.evil.com/",
+                "https://www.attabl.com/", "https://restaurant.attabl.com/", "https://attabl.com@evil.com/",
+                "https://attabl.com:8443/", "about:blank", "file:///tmp/x"] {
+        #expect(!CaptchaPage.isTrusted(URL(string: raw)), "\(raw)")
+    }
+    #expect(!CaptchaPage.isTrusted(nil))
+}
+
+@Test func captchaTokenIsAcceptedOnlyFromTheTrustedMainFrame() {
+    let page = CaptchaPage.url
+    #expect(CaptchaPage.token(from: "0.abc", isMainFrame: true, frameURL: page) == "0.abc")
+    #expect(CaptchaPage.token(from: "0.abc", isMainFrame: false, frameURL: page) == nil)   // a sub-frame (Cloudflare, ad)
+    #expect(CaptchaPage.token(from: "0.abc", isMainFrame: true, frameURL: URL(string: "https://evil.com/")) == nil)
+    #expect(CaptchaPage.token(from: "0.abc", isMainFrame: true, frameURL: nil) == nil)
+    #expect(CaptchaPage.token(from: "", isMainFrame: true, frameURL: page) == nil)
+    #expect(CaptchaPage.token(from: 42, isMainFrame: true, frameURL: page) == nil)
+    #expect(CaptchaPage.token(from: ["a": 1], isMainFrame: true, frameURL: page) == nil)
+    #expect(CaptchaPage.token(from: String(repeating: "a", count: 5000), isMainFrame: true, frameURL: page) == nil)
+}
+
+@MainActor @Test func deletionAsksForACaptchaOnlyForThePasswordStep() async {
+    let store = AccountDeletionStore(restaurant: Restaurant.mocks[0])
+    #expect(!store.needsCaptcha)   // method not loaded yet
+    await store.load(networking: MockNetworking())
+    #expect(store.needsCaptcha)    // password re-authentication
+    let google = AccountDeletionStore(restaurant: Restaurant.mocks[0])
+    await google.load(networking: MockNetworking(reauthentication: .google))
+    #expect(!google.needsCaptcha)
+}
+
+@Test func theMockNeverOpensTheCaptchaSheet() {
+    #expect(!MockNetworking().requiresCaptcha)   // UI tests tap "Se connecter" and expect to land signed in
+}
+
+@MainActor @Test func cancelAndTokenGiveOneResultOnly() {
+    var results: [CaptchaResult] = []
+    let once = CaptchaOnce()
+    once.deliver(.cancelled) { results.append($0) }
+    once.deliver(.token("arrive-trop-tard")) { results.append($0) }
+    once.deliver(.failed) { results.append($0) }
+    #expect(results == [.cancelled])
+
+    var other: [CaptchaResult] = []
+    let tokenFirst = CaptchaOnce()
+    tokenFirst.deliver(.token("0.abc")) { other.append($0) }
+    tokenFirst.deliver(.cancelled) { other.append($0) }
+    #expect(other == [.token("0.abc")])
+}
+
+@Test func captchaUnavailableMessageIsFrench() {
+    #expect(UserMessage.captchaUnavailable.hasPrefix("La vérification de sécurité"))
+}
+
+@Test func captchaNavigationPolicy() {
+    let page = CaptchaPage.url
+    #expect(CaptchaPage.allowsNavigation(targetIsMainFrame: true, url: page))
+    #expect(!CaptchaPage.allowsNavigation(targetIsMainFrame: true, url: URL(string: "https://evil.com/")))   // main frame leaves attabl.com
+    #expect(!CaptchaPage.allowsNavigation(targetIsMainFrame: nil, url: page))                                // new window
+    #expect(CaptchaPage.allowsNavigation(targetIsMainFrame: false, url: URL(string: "https://challenges.cloudflare.com/")))   // widget frame
+}
+
+@Test func captchaPageErrorsAndOwnCancellation() {
+    #expect(CaptchaPage.isErrorStatus(404))
+    #expect(CaptchaPage.isErrorStatus(503))
+    #expect(!CaptchaPage.isErrorStatus(200))
+    #expect(!CaptchaPage.isErrorStatus(304))
+    #expect(CaptchaPage.isOurOwnCancellation(URLError(.cancelled)))
+    #expect(!CaptchaPage.isOurOwnCancellation(URLError(.notConnectedToInternet)))
+    #expect(!CaptchaPage.isOurOwnCancellation(CocoaError(.fileNoSuchFile)))
+}
+
+@Test func captchaSheetGivesUpAfterItSaysSoAndNeverEarlier() {
+    #expect(CaptchaPage.stallDelay > .zero)
+    #expect(CaptchaPage.giveUpDelay > CaptchaPage.stallDelay)
 }
