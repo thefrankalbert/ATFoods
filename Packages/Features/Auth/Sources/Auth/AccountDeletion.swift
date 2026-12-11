@@ -207,7 +207,7 @@ public struct AccountDeletionView: View {
                             .disabled(!store.isConfirmed || store.isWorking)
                     } else {
                         Button(role: .destructive) {
-                            // Password re-authentication needs a captcha token first, like the sign-in.
+                            // When captcha is required, password re-authentication needs a token first, like the sign-in.
                             if store.needsCaptcha && networking.requiresCaptcha {
                                 showCaptcha = true
                             } else {

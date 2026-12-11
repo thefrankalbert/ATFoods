@@ -73,7 +73,7 @@ public enum ReauthenticationMethod: Equatable, Sendable {
 }
 
 public enum ReauthenticationProof: Sendable {
-    /// Password and the captcha token of this attempt (the server asks one for every password sign-in).
+    /// Password and the captcha token of this attempt (nil while the server asks none; once captcha is on, every password sign-in needs one).
     case password(String, captchaToken: String?)
     case google
     /// Identity token from Sign in with Apple and the raw nonce hashed into its request.

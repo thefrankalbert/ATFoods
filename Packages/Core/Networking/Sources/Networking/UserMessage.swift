@@ -43,7 +43,7 @@ public enum UserMessage {
     }
 
     /// The captcha page could not be shown or loaded (offline, page unavailable): the sign-in was never sent.
-    public static let captchaUnavailable = "La vérification de sécurité n'a pas pu s'afficher. Vérifiez votre connexion et réessayez."
+    public static let captchaUnavailable = "La vérification de sécurité n'a pas abouti. Vérifiez votre connexion et réessayez."
 
     public static func isOffline(_ error: Error) -> Bool {
         guard let url = error as? URLError else { return false }

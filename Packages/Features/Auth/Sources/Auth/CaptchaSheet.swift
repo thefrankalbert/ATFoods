@@ -109,7 +109,7 @@ private struct CaptchaSheet: View {
             }
             .safeAreaInset(edge: .bottom) {
                 if stalled {
-                    Text("La vérification prend du temps. Touchez Réessayer, ou Annuler pour revenir à la connexion.")
+                    Text("La vérification prend du temps. Touchez Réessayer, ou Annuler pour revenir en arrière.")
                         .font(.footnote)
                         .multilineTextAlignment(.center)
                         .padding()
