@@ -5,6 +5,8 @@ import XCTest
 ///   TEST_RUNNER_ATF_E2E_EMAIL=... TEST_RUNNER_ATF_E2E_PASSWORD=... TEST_RUNNER_ATF_E2E_MODE=sheet|nosheet
 ///   xcodebuild test ... -only-testing:ATFoodUITests/CaptchaE2ETest
 /// `sheet`: build with ATF_REQUIRES_CAPTCHA=YES, the sheet must open, get a token and close.
+/// `wrongcreds`: against PRODUCTION with a build made with ATF_REQUIRES_CAPTCHA=YES and a made-up account: the sheet must
+/// open, get a token from https://attabl.com and close, then the server answers "wrong credentials" (never the captcha refusal).
 /// `nosheet` (witness): build with ATF_REQUIRES_CAPTCHA=NO, the server must refuse the sign-in without a token.
 final class CaptchaE2ETest: XCTestCase {
     func testPasswordSignIn() throws {
@@ -42,12 +44,21 @@ final class CaptchaE2ETest: XCTestCase {
             attach(app, "after-sheet")
             XCTAssertFalse(refused.exists, "The server refused the sign-in: the token did not get through")
             XCTAssertFalse(app.staticTexts["Email ou mot de passe incorrect."].exists)
+        case "wrongcreds":
+            XCTAssertTrue(sheet.waitForExistence(timeout: 10), "The captcha sheet did not open")
+            attach(app, "sheet-open")
+            let gone = NSPredicate(format: "exists == false")
+            wait(for: [expectation(for: gone, evaluatedWith: sheet)], timeout: 60)
+            let wrong = app.staticTexts["Email ou mot de passe incorrect."]
+            XCTAssertTrue(wrong.waitForExistence(timeout: 20), "The server did not answer with the wrong-credentials message")
+            XCTAssertFalse(refused.exists, "The server refused the captcha: the token did not get through")
+            attach(app, "wrong-credentials")
         case "nosheet":
             XCTAssertFalse(sheet.waitForExistence(timeout: 3), "The sheet must not open in this build")
             XCTAssertTrue(refused.waitForExistence(timeout: 15), "The server should refuse a sign-in without a captcha token")
             attach(app, "refused")
         default:
-            XCTFail("ATF_E2E_MODE must be sheet or nosheet")
+            XCTFail("ATF_E2E_MODE must be sheet, wrongcreds or nosheet")
         }
     }
 

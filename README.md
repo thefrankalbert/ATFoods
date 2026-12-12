@@ -49,21 +49,20 @@ Set these before `tuist generate`, or pass the same names without `TUIST_` to `x
 
 On a physical iPhone, `127.0.0.1` is the phone itself: use the Mac's local IP address instead.
 
-## Activer le captcha en production
+## Captcha en production
 
-Le build Release a `ATF_REQUIRES_CAPTCHA=NO` (Project.swift, `releaseBackend`) : l'app n'ouvre pas la feuille de
-vérification et envoie la connexion sans jeton. Tant que le captcha n'est pas actif côté Supabase, c'est le bon réglage
-(la feuille n'apporterait qu'un point de panne de plus). Le passage à `YES` est un geste du propriétaire, dans cet ordre :
+Depuis le 2026-12-12, le Supabase de production (`nqufpobuozrzwpeijkxt`) exige un jeton Turnstile pour toute connexion
+par mot de passe (sans jeton, le serveur répond `captcha_failed`). Le build Release a donc `ATF_REQUIRES_CAPTCHA=YES`
+(Project.swift, `releaseBackend`) : l'app ouvre la feuille « Vérification de sécurité », qui charge
+`https://attabl.com/auth/mobile-captcha`, récupère le jeton et l'envoie avec la connexion. Un build Release en `NO`
+bloquerait toutes les connexions par e-mail.
 
-1. Supabase, projet `nqufpobuozrzwpeijkxt` : Authentication > Attack Protection > activer le captcha, fournisseur
-   Turnstile, coller la clé secrète Turnstile de `attabl.com`.
-2. Dans Project.swift, `releaseBackend` : `"ATF_REQUIRES_CAPTCHA": "YES"`, puis un nouveau build Release.
-3. Essai réel sur iPhone en TestFlight : connexion e-mail (la feuille s'ouvre, le widget se résout, la connexion passe)
-   et suppression de compte avec mot de passe. Ne pas publier sans cet essai : le widget n'a jamais été vu dans une
-   WKWebView réelle.
+La pile locale (Debug) n'a pas de captcha et reste en `NO` : `TUIST_REQUIRES_CAPTCHA=YES` ou `ATF_REQUIRES_CAPTCHA=YES`
+(passé à `xcodebuild`) ne servent que pour une instance de test qui impose un captcha.
 
-Les deux premiers points vont ensemble : le serveur exigeant le jeton avec une app en `NO` bloque toutes les connexions
-par e-mail ; l'app en `YES` avec un serveur sans captcha fonctionne mais ouvre une feuille inutile.
+Reste à faire : l'essai réel sur iPhone en TestFlight (connexion e-mail et suppression de compte avec mot de passe). Il
+attend une équipe Apple Developer payante, car l'envoi à App Store Connect est impossible avec l'équipe personnelle
+(voir `docs/limites-connues.md`). La preuve faite en attendant : `docs/captcha-e2e.md`, section « Preuve contre la production ».
 
 ## Tests
 
