@@ -1,4 +1,4 @@
-# Captcha de connexion : test de bout en bout en local
+# Captcha de connexion : tests de bout en bout (local et production)
 
 Le captcha est activé sur le projet Supabase de production depuis le 2026-12-12 (voir le README) : le serveur exige
 un jeton Turnstile pour `grant_type=password` (connexion et re-authentification avant suppression de compte).
@@ -21,7 +21,7 @@ L'app l'obtient dans une feuille qui charge
    (`NEXT_PUBLIC_TURNSTILE_SITE_KEY_INVISIBLE`). Servir en `next dev` : la CSP de production contient
    `upgrade-insecure-requests`, que WebKit applique aussi a `http://127.0.0.1` (page blanche).
 3. `TEST_RUNNER_ATF_E2E_*` puis `xcodebuild test -only-testing:ATFoodUITests/CaptchaE2ETest`
-   (modes `sheet` et `nosheet`), et `NetworkingTests` avec `TEST_RUNNER_ATF_E2E_AUTH_URL` pour la connexion et la
+   (modes `sheet` et `nosheet` en local ; le mode `wrongcreds` vise la production, voir la dernière section), et `NetworkingTests` avec `TEST_RUNNER_ATF_E2E_AUTH_URL` pour la connexion et la
    re-authentification sans interface.
 
 ## Preuve contre la production (sans compte réel)

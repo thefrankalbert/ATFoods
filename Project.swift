@@ -26,7 +26,7 @@ let releaseBackend: SettingsDictionary = [
     "SUPABASE_KEY": "sb_publishable_fQdI_8_7tppUUK0wiiIspQ_fj1M7Iux",
     "ATF_ACCOUNT_DELETION_URL": "https://attabl.com/api/mobile/account-deletion",
     // YES: since 2026-12-12 the production Supabase ENFORCES Turnstile on password sign-ins (no token gives captcha_failed),
-    // so the app must open the captcha sheet and send the token. NO would block every email sign-in (README, "Activer le captcha").
+    // so the app must open the captcha sheet and send the token. NO would block every email sign-in (README, "Captcha en production").
     "ATF_REQUIRES_CAPTCHA": "YES",
 ]
 

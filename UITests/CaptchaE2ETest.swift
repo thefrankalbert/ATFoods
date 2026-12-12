@@ -1,13 +1,15 @@
 import XCTest
 
-/// Password sign-in against a GoTrue that ENFORCES the captcha (local test stack, Cloudflare test secret), with the web
-/// captcha page served locally. Needs a build made with ATF_CAPTCHA_E2E (see docs/captcha-e2e.md); skipped otherwise:
-///   TEST_RUNNER_ATF_E2E_EMAIL=... TEST_RUNNER_ATF_E2E_PASSWORD=... TEST_RUNNER_ATF_E2E_MODE=sheet|nosheet
+/// Password sign-in with the captcha enforced. Skipped unless the env vars below are set:
+///   TEST_RUNNER_ATF_E2E_EMAIL=... TEST_RUNNER_ATF_E2E_PASSWORD=... TEST_RUNNER_ATF_E2E_MODE=sheet|wrongcreds|nosheet
 ///   xcodebuild test ... -only-testing:ATFoodUITests/CaptchaE2ETest
+/// `sheet` and `nosheet` run against a local GoTrue that enforces the captcha (Cloudflare test secret) and the web captcha
+/// page served locally; they need a build made with ATF_CAPTCHA_E2E (see docs/captcha-e2e.md).
 /// `sheet`: build with ATF_REQUIRES_CAPTCHA=YES, the sheet must open, get a token and close.
-/// `wrongcreds`: against PRODUCTION with a build made with ATF_REQUIRES_CAPTCHA=YES and a made-up account: the sheet must
-/// open, get a token from https://attabl.com and close, then the server answers "wrong credentials" (never the captcha refusal).
-/// `nosheet` (witness): build with ATF_REQUIRES_CAPTCHA=NO, the server must refuse the sign-in without a token.
+/// `wrongcreds`: against PRODUCTION, Release build (no ATF_CAPTCHA_E2E, ATF_REQUIRES_CAPTCHA=YES), made-up account: the sheet
+/// must open, get a token from https://attabl.com and close, then the server answers "wrong credentials" (never the captcha refusal).
+/// `nosheet` (witness): build with ATF_REQUIRES_CAPTCHA=NO, the server must refuse the sign-in without a token
+/// (against production too, in a Release build).
 final class CaptchaE2ETest: XCTestCase {
     func testPasswordSignIn() throws {
         let env = ProcessInfo.processInfo.environment
