@@ -151,6 +151,24 @@ private let newPath = "tenant/dish-2.jpg"
         AccountDeletionRequest(kind: .staff, restaurantID: nil, confirmation: "DELETE")) == .accountDeleted)
 }
 
+@Test func appleIsAskedBeforeGoogleForReauthentication() {
+    #expect(SupabaseNetworking.reauthenticationMethod(providers: ["email", "google", "apple"]) == .apple)
+    #expect(SupabaseNetworking.reauthenticationMethod(providers: ["email", "google"]) == .google)
+    #expect(SupabaseNetworking.reauthenticationMethod(providers: ["email"]) == .password)
+}
+
+@Test func appleCodeIsInTheStaffBodyOnly() throws {
+    func json(_ kind: AccountDeletionRequest.Kind, code: String?) throws -> [String: String] {
+        let data = try SupabaseNetworking.deletionBody(
+            kind: kind, tenantSlug: kind == .owner ? "flora" : nil, confirmation: "x", appleAuthorizationCode: code)
+        return try JSONDecoder().decode([String: String?].self, from: data).compactMapValues { $0 }
+    }
+    #expect(try json(.owner, code: nil)["appleAuthorizationCode"] == nil)
+    #expect(try json(.owner, code: "abc")["appleAuthorizationCode"] == nil)   // never on the closing call
+    #expect(try json(.staff, code: "abc")["appleAuthorizationCode"] == "abc")
+    #expect(try json(.staff, code: nil)["appleAuthorizationCode"] == nil)
+}
+
 @Test func malformedImagesNeverBreakTheMenu() throws {
     struct Row: Decodable { let images: StringList? }
     let rows = try JSONDecoder().decode([Row].self, from: Data(#"[{"images":{}},{"images":["a"]},{"images":null}]"#.utf8))

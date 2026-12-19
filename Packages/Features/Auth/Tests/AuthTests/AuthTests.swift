@@ -182,6 +182,80 @@ import Models
     #expect(store.canSubmit)   // can start the confirmation again
 }
 
+// MARK: - Apple authorization code (revocation on the server)
+
+private let appleSheet = (idToken: "jeton", nonce: "nonce", authorizationCode: "code-apple")
+
+@MainActor private func appleStore(_ restaurant: Restaurant?, _ networking: MockNetworking) async -> AccountDeletionStore {
+    let store = AccountDeletionStore(restaurant: restaurant)
+    await store.load(networking: networking)
+    store.confirmation = restaurant?.name ?? AccountDeletionStore.staffWord
+    return store
+}
+
+@MainActor @Test func appleCodeIsSentOnTheStaffCallAndClearedAfterwards() async {
+    let networking = MockNetworking(restaurants: [], reauthentication: .apple)
+    let store = await appleStore(nil, networking)
+    await store.submit(networking: networking, apple: appleSheet)
+    #expect(store.deleted)
+    #expect(networking.deletionRequests.map(\.appleAuthorizationCode) == ["code-apple"])
+    #expect(store.appleAuthorizationCode == nil)
+}
+
+@MainActor @Test func appleCodeIsClearedEvenWhenTheServerRefuses() async {
+    // Unknown restaurant: the mock answers `forbidden` after receiving the request, like a stale proof.
+    let owner = Restaurant.mocks[0]
+    let networking = MockNetworking(restaurants: [], reauthentication: .apple)
+    let store = await appleStore(owner, networking)
+    await store.submit(networking: networking, apple: appleSheet)
+    #expect(!store.deleted)
+    #expect(networking.deletionRequests.count == 1)
+    #expect(store.appleAuthorizationCode == nil)
+    #expect(store.error?.contains("expiré") == true)
+}
+
+@MainActor @Test func wrongAuthenticatorCodeKeepsTheAppleCode() async {
+    let networking = MockNetworking(requiresSecondFactor: true, restaurants: [], reauthentication: .apple)
+    let store = await appleStore(nil, networking)
+    await store.submit(networking: networking, apple: appleSheet)
+    #expect(store.needsCode)
+    #expect(networking.deletionRequests.isEmpty)
+
+    store.code = "000000"
+    await store.submit(networking: networking)
+    #expect(store.needsCode)   // asks the authenticator code again, not Apple
+    #expect(store.appleAuthorizationCode == "code-apple")
+    #expect(networking.deletionRequests.isEmpty)
+
+    store.code = MockNetworking.validSecondFactorCode
+    await store.submit(networking: networking)
+    #expect(store.deleted)
+    #expect(networking.deletionRequests.map(\.appleAuthorizationCode) == ["code-apple"])
+}
+
+@MainActor @Test func appleMethodWithoutCodeNeverCallsTheServer() async {
+    let owner = Restaurant.mocks[0]
+    let networking = MockNetworking(requiresSecondFactor: true, reauthentication: .apple)
+    let store = await appleStore(owner, networking)
+    await store.submit(networking: networking, apple: appleSheet)
+    #expect(store.needsCode)
+    store.appleAuthorizationCode = nil
+    store.code = MockNetworking.validSecondFactorCode
+    await store.submit(networking: networking)
+    #expect(networking.deletionRequests.isEmpty)   // neither the owner call nor the staff call
+    #expect(!store.deleted)
+    #expect(!store.needsCode)   // back to the Apple step
+    #expect(store.error == "Confirmez de nouveau avec Apple pour continuer.")
+}
+
+@MainActor @Test func otherMethodsSendNoAppleCode() async {
+    let networking = MockNetworking(restaurants: [], reauthentication: .google)
+    let store = await appleStore(nil, networking)
+    await store.submit(networking: networking)
+    #expect(store.deleted)
+    #expect(networking.deletionRequests.map(\.appleAuthorizationCode) == [nil])
+}
+
 // MARK: - Captcha
 
 @Test func captchaPageIsFixedToTheDashboardDomain() {

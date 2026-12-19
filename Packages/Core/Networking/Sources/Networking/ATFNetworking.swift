@@ -84,7 +84,7 @@ public enum ReauthenticationError: UserFacingError, Equatable {
     case otherAccount
 
     public var errorDescription: String? {
-        "Ce n'est pas le même compte. Vous avez été déconnecté : reconnectez-vous avec le compte à supprimer."
+        "Ce n'est pas le même compte. Vous avez été déconnecté : reconnectez-vous avec le compte à supprimer. Avec Apple, utilisez l'appareil où vous vous connectez avec Apple, ou attabl.com."
     }
 }
 
@@ -104,11 +104,15 @@ public struct AccountDeletionRequest: Equatable, Sendable {
     public let restaurantID: UUID?
     /// Typed by the user: the restaurant name (owner) or the word SUPPRIMER (staff). Checked again by the server.
     public let confirmation: String
+    /// Fresh Sign in with Apple authorization code (one use, 5 minutes): the server revokes the Apple grant with it
+    /// when the account is erased (Apple 5.1.1(v)). Sent on the call that erases the account only.
+    public let appleAuthorizationCode: String?
 
-    public init(kind: Kind, restaurantID: UUID?, confirmation: String) {
+    public init(kind: Kind, restaurantID: UUID?, confirmation: String, appleAuthorizationCode: String? = nil) {
         self.kind = kind
         self.restaurantID = restaurantID
         self.confirmation = confirmation
+        self.appleAuthorizationCode = appleAuthorizationCode
     }
 
     /// Same comparison as the web (DeleteAccountSection): trimmed, inner spaces collapsed, case ignored.

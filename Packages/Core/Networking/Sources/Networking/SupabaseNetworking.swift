@@ -138,10 +138,15 @@ public struct SupabaseNetworking: ATFNetworking {
     // MARK: - Re-authentication
 
     public func reauthenticationMethod() async -> ReauthenticationMethod {
-        // Google first: an account invited by e-mail that only ever used Google has an email identity but no password.
-        let providers = Set((client.auth.currentUser?.identities ?? []).map(\.provider))
-        if providers.contains("google") { return .google }
+        Self.reauthenticationMethod(providers: Set((client.auth.currentUser?.identities ?? []).map(\.provider)))
+    }
+
+    /// Apple first: an account linked to Apple must confirm with Apple, the only way to get the fresh code the server
+    /// needs to revoke the Apple grant. Then Google: an account invited by e-mail that only ever used Google has an
+    /// email identity but no password.
+    static func reauthenticationMethod(providers: Set<String>) -> ReauthenticationMethod {
         if providers.contains("apple") { return .apple }
+        if providers.contains("google") { return .google }
         return .password
     }
 
@@ -197,13 +202,15 @@ public struct SupabaseNetworking: ATFNetworking {
             // 2. Closing keeps the auth account and its sessions: remove it on the staff path. Refused with
             //    ownerMustClose while the owner still runs other restaurants: the account stays active for them.
             do {
-                try await postDeletion(kind: .staff, tenantSlug: nil, confirmation: "supprimer")
+                try await postDeletion(kind: .staff, tenantSlug: nil, confirmation: "supprimer",
+                                       appleAuthorizationCode: request.appleAuthorizationCode)
                 outcome = .accountDeleted
             } catch AccountDeletionError.ownerMustClose where closedNow {
                 outcome = .restaurantClosedAccountKept
             }
         } else {
-            try await postDeletion(kind: .staff, tenantSlug: nil, confirmation: request.confirmation)
+            try await postDeletion(kind: .staff, tenantSlug: nil, confirmation: request.confirmation,
+                                   appleAuthorizationCode: request.appleAuthorizationCode)
             outcome = .accountDeleted
         }
         // Forget the session on this device, like the web.
@@ -211,14 +218,27 @@ public struct SupabaseNetworking: ATFNetworking {
         return outcome
     }
 
+    /// JSON body of one call. The Apple code goes only on the staff call that erases the account; the owner call
+    /// (closing the restaurant) never carries it.
+    static func deletionBody(kind: AccountDeletionRequest.Kind, tenantSlug: String?, confirmation: String,
+                             appleAuthorizationCode: String?) throws -> Data {
+        struct Body: Encodable {
+            let kind: String; let tenantSlug: String?; let confirmation: String; let appleAuthorizationCode: String?
+        }
+        return try JSONEncoder().encode(Body(
+            kind: kind.rawValue, tenantSlug: tenantSlug, confirmation: confirmation,
+            appleAuthorizationCode: kind == .staff ? appleAuthorizationCode : nil))
+    }
+
     /// One call to the web service. Success is only 200 {"status":"deleted"}.
-    private func postDeletion(kind: AccountDeletionRequest.Kind, tenantSlug: String?, confirmation: String) async throws {
-        struct Body: Encodable { let kind: String; let tenantSlug: String?; let confirmation: String }
+    private func postDeletion(kind: AccountDeletionRequest.Kind, tenantSlug: String?, confirmation: String,
+                              appleAuthorizationCode: String? = nil) async throws {
         var http = URLRequest(url: accountDeletionURL)
         http.httpMethod = "POST"
         http.setValue("application/json", forHTTPHeaderField: "Content-Type")
         http.setValue("Bearer \(try await client.auth.session.accessToken)", forHTTPHeaderField: "Authorization")
-        http.httpBody = try JSONEncoder().encode(Body(kind: kind.rawValue, tenantSlug: tenantSlug, confirmation: confirmation))
+        http.httpBody = try Self.deletionBody(kind: kind, tenantSlug: tenantSlug, confirmation: confirmation,
+                                              appleAuthorizationCode: appleAuthorizationCode)
         let (data, response) = try await session.data(for: http)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         struct Answer: Decodable { let status: String? }

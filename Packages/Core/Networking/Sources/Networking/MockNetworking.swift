@@ -1,5 +1,6 @@
 import Foundation
 import Models
+import os
 
 #if DEBUG
 
@@ -17,6 +18,10 @@ public final class MockNetworking: ATFNetworking {
     }
 
     public static let validSecondFactorCode = "123456"
+
+    private let received = OSAllocatedUnfairLock<[AccountDeletionRequest]>(initialState: [])
+    /// Deletion requests received, in order (tests check what the store sends, Apple code included).
+    public var deletionRequests: [AccountDeletionRequest] { received.withLock { $0 } }
 
     public var requiresCaptcha: Bool { false }   // UI tests and previews never open the web captcha
 
@@ -58,6 +63,7 @@ public final class MockNetworking: ATFNetworking {
     /// Owner of another restaurant in `restaurants`: that account stays.
     public func deleteAccount(_ request: AccountDeletionRequest) async throws -> AccountDeletionOutcome {
         try await Task.sleep(for: .milliseconds(300))
+        received.withLock { $0.append(request) }
         let typed = AccountDeletionRequest.normalize(request.confirmation)
         switch request.kind {
         case .owner:
