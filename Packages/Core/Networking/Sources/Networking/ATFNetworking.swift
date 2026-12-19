@@ -84,7 +84,7 @@ public enum ReauthenticationError: UserFacingError, Equatable {
     case otherAccount
 
     public var errorDescription: String? {
-        "Ce n'est pas le même compte. Vous avez été déconnecté : reconnectez-vous avec le compte à supprimer. Avec Apple, utilisez l'appareil où vous vous connectez avec Apple, ou attabl.com."
+        "Ce n'est pas le même compte. Vous avez été déconnecté : reconnectez-vous avec le compte à supprimer. Avec Apple, utilisez l'appareil où vous vous connectez à ce compte Apple."
     }
 }
 

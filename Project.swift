@@ -2,8 +2,9 @@
 import ProjectDescription
 
 // Sign in with Apple: needs the paid Apple Developer Program team (a Personal Team cannot sign this entitlement)
-// and the Apple provider enabled on Supabase with client ID com.attable.atfood. Turn on with the team switch below.
-let signInWithApple = true
+// and the Apple provider enabled on Supabase with client ID com.attable.atfood. Turn on with the team switch below,
+// in the same commit, and only once the attabl.com server revoking Apple tokens is live (docs/release.md, step 1.3).
+let signInWithApple = false
 
 // Backend per build configuration (read by App/Env.swift through Info.plist). Release = production. Debug = a test
 // instance, never production: the local Supabase stack by default (README.md). Another test instance: set

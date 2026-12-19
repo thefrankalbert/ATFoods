@@ -40,3 +40,7 @@ The app then signs out. Please do not delete the demo account if you need it for
 **Language.** The interface is in French only: the product is sold in French-speaking countries.
 
 **Camera.** Used only to photograph dishes. Photos can also be picked from the library with the system picker.
+
+**Content.** Everything the app publishes is the restaurant's own menu (dish photos, names, prices, descriptions),
+created by its own team. It is visible to that team in the app and to the restaurant's customers on its public menu
+(attabl.com). There is no public feed, messaging or content between unrelated users.
