@@ -56,7 +56,7 @@ Versions prises en charge : la version publiée et la précédente. Une version 
 
 ## Authentification
 
-Supabase Auth : e-mail et mot de passe, Google (feuille système, même compte que le tableau de bord). Sign in with Apple prête mais coupée (`signInWithApple` dans `Project.swift`) tant que l'équipe Apple payante n'existe pas. Un compte Google peut se créer dans l'app (sans restaurant tant qu'un propriétaire ne l'invite pas) ; restaurants et abonnements se créent seulement sur le tableau de bord.
+Supabase Auth : e-mail et mot de passe, Google (feuille système, même compte que le tableau de bord). Sign in with Apple prête mais coupée (`signInWithApple` dans `Project.swift`) tant que l'équipe Apple payante n'existe pas. À la suppression d'un compte lié à Apple, l'app envoie le code d'autorisation Apple (`appleAuthorizationCode`, appel `kind: staff` seulement) ; attabl.com l'échange et révoque l'accès chez Apple avant d'effacer le compte. Un compte Google peut se créer dans l'app (sans restaurant tant qu'un propriétaire ne l'invite pas) ; restaurants et abonnements se créent seulement sur le tableau de bord.
 
 ## Web (liens)
 

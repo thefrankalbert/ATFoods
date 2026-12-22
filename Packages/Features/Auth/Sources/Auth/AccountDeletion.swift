@@ -29,6 +29,9 @@ import Networking
     /// Signed in again during this attempt, so the server's 403 means the proof is too old (the server wants a
     /// sign-in less than 5 minutes old), not that the account is out of reach: ask to confirm again.
     private var reauthenticated = false
+    /// Apple authorization code of the last Apple sheet (one use, valid 5 minutes), kept across the authenticator
+    /// code step and cleared only once the deletion call has been sent.
+    var appleAuthorizationCode: String?   // internal: tests read it, and drop it to check the guard
     public private(set) var outcome: AccountDeletionOutcome?
     public var deleted: Bool { outcome != nil }
     /// Another account was picked in the Google / Apple sheet: networking signed out, closing goes back to login.
@@ -68,7 +71,7 @@ import Networking
     /// True when the next press of the main button signs in with the password, which needs a captcha token first.
     public var needsCaptcha: Bool { method == .password && !needsCode }
 
-    public func submit(networking: any ATFNetworking, apple: (idToken: String, nonce: String)? = nil,
+    public func submit(networking: any ATFNetworking, apple: (idToken: String, nonce: String, authorizationCode: String)? = nil,
                        captchaToken: String? = nil) async {
         guard isConfirmed, !isWorking, !sessionEnded, let method else { return }
         isWorking = true
@@ -86,6 +89,7 @@ import Networking
                 case .google: proof = .google
                 case .apple:
                     guard let apple else { return }
+                    appleAuthorizationCode = apple.authorizationCode
                     proof = .apple(idToken: apple.idToken, nonce: apple.nonce)
                 }
                 guard try await networking.reauthenticate(proof) else { return }   // Google sheet closed
@@ -96,10 +100,20 @@ import Networking
                 if try await networking.needsSecondFactor() { return }
                 needsCode = false
             }
+            // Apple account: without the code the server would refuse after closing the restaurant. Ask Apple again.
+            if method == .apple && appleAuthorizationCode == nil {
+                needsCode = false
+                reauthenticated = false
+                self.error = "Confirmez de nouveau avec Apple pour continuer."
+                return
+            }
             // Owner: closes the restaurant then removes the account. A failure between the two leaves the restaurant
             // closed; trying again is safe (the closure is idempotent).
-            outcome = try await networking.deleteAccount(AccountDeletionRequest(
-                kind: kind, restaurantID: kind == .owner ? restaurant?.id : nil, confirmation: confirmation))
+            let request = AccountDeletionRequest(
+                kind: kind, restaurantID: kind == .owner ? restaurant?.id : nil, confirmation: confirmation,
+                appleAuthorizationCode: method == .apple ? appleAuthorizationCode : nil)
+            defer { appleAuthorizationCode = nil }   // single use: sent now, whatever the answer
+            outcome = try await networking.deleteAccount(request)
         } catch {
             code = ""
             self.error = UserMessage.from(error)
@@ -276,12 +290,13 @@ public struct AccountDeletionView: View {
         switch result {
         case .success(let authorization):
             guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
-                  let token = credential.identityToken.flatMap({ String(data: $0, encoding: .utf8) }) else {
+                  let token = credential.identityToken.flatMap({ String(data: $0, encoding: .utf8) }),
+                  let code = credential.authorizationCode.flatMap({ String(data: $0, encoding: .utf8) }) else {
                 store.error = "Vérification avec Apple impossible. Réessayez."
                 return
             }
             let nonce = appleNonce
-            Task { await store.submit(networking: networking, apple: (token, nonce)) }
+            Task { await store.submit(networking: networking, apple: (token, nonce, code)) }
         case .failure(let error):
             if (error as? ASAuthorizationError)?.code == .canceled { return }
             store.error = "Vérification avec Apple impossible. Réessayez."

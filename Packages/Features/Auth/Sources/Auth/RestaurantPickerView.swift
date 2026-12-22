@@ -71,11 +71,19 @@ public struct RestaurantPickerView: View {
                         }
                         .padding(.top, 40)
                     } else if store.restaurants.isEmpty {
+                        // Sign in with Apple can hide the e-mail: show the one signed in, to invite that address.
+                        if let email = store.currentUser?.email, !email.isEmpty {
+                            Text("Connecté avec \(email)")
+                                .font(.atfSubhead)
+                                .foregroundStyle(Color.atfText1)
+                                .multilineTextAlignment(.center)
+                                .padding(.top, 40)
+                        }
                         Text("Aucun établissement accessible avec ce compte. Il faut être propriétaire, admin ou manager d'un restaurant Attabl actif.")
                             .font(.atfBody)
                             .foregroundStyle(Color.atfText2)
                             .multilineTextAlignment(.center)
-                            .padding(.top, 40)
+                            .padding(.top, 16)
                         // An account created in the app (Google, Apple) with no restaurant can still be removed
                         // here (Apple 5.1.1(v)): there is no profile screen without a restaurant.
                         if let onDeleteAccount {
