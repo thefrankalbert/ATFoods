@@ -7,7 +7,7 @@ let package = Package(
     products: [.library(name: "Networking", targets: ["Networking"])],
     dependencies: [
         .package(path: "../Models"),
-        .package(url: "https://github.com/supabase/supabase-swift.git", exact: "2.55.8"),
+        .package(url: "https://github.com/supabase/supabase-swift.git", exact: "2.55.9"),
     ],
     targets: [
         .target(
